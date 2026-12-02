@@ -1,0 +1,531 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA103 -- Module 2: Functional Dependencies and Normalization}
+
+\title{\textbf{Module 2: Functional Dependencies and Normalization}\\}
+\author{\large Attribute closure, candidate keys and minimal cover;\\[2pt]
+the five normal forms; lossless join and dependency preservation}
+\date{Exam: Wednesday 25 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 2.1 to 2.3: functional dependency, trivial and non-trivial dependencies, closure of a set of FDs, closure of attributes, irreducible set of FDs; normalization from 1NF to 5NF including multivalued dependency, 4NF, join dependency and 5NF; and decomposition using functional dependency preservation.
+
+\textbf{This module is the second most predictable.} A normalisation question appears in four of the five papers, and the ``compute the minimal cover'' and ``find the highest normal form'' variants are both fully mechanical. The arithmetic is set algebra, not sums, so a single slipped closure loses the whole question.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{Functional dependencies}
+
+A \textbf{functional dependency} $X \to Y$ holds on relation $R$ if, for every pair of tuples that agree on all attributes of $X$, they also agree on all attributes of $Y$. In words: $X$ determines $Y$; knowing $X$ is enough to know $Y$.
+
+Write $X \to Y$ where $X, Y \subseteq R$. The left side is the \emph{determinant}.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Kind & Definition\\
+\midrule
+Trivial & $Y \subseteq X$, so the dependency is true for every relation. $\{sid, sname\} \to sname$.\\
+Non-trivial & $Y \not\subseteq X$. $\{sid\} \to sname$.\\
+Completely non-trivial & $X \cap Y = \emptyset$ and $Y \neq \emptyset$.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rememberbox}
+\textbf{Eliminating trivial dependencies} (Nov 2024 Q3). A trivial dependency adds no constraint, because it is a tautology. In a set of FDs you simply delete it: from $\{A \to B,\ AB \to A,\ BC \to B\}$, both $AB \to A$ and $BC \to B$ are trivial and are dropped, leaving $A \to B$. In a closure computation they can never change the result, which is why they are removed first.
+\end{rememberbox}
+
+\subsection{Armstrong's axioms}
+
+These three rules are \emph{sound} (they never derive a false FD) and \emph{complete} (they can derive every FD that follows from $F$).
+
+\begin{enumerate}
+\item \textbf{Reflexivity:} if $Y \subseteq X$ then $X \to Y$.
+\item \textbf{Augmentation:} if $X \to Y$ then $XZ \to YZ$ for any $Z$.
+\item \textbf{Transitivity:} if $X \to Y$ and $Y \to Z$ then $X \to Z$.
+\end{enumerate}
+
+Three useful derived rules, which you may cite in an exam:
+\begin{itemize}
+\item \textbf{Union:} $X \to Y$, $X \to Z$ $\Rightarrow$ $X \to YZ$.
+\item \textbf{Decomposition:} $X \to YZ$ $\Rightarrow$ $X \to Y$ and $X \to Z$.
+\item \textbf{Pseudo-transitivity:} $X \to Y$, $WY \to Z$ $\Rightarrow$ $WX \to Z$.
+\end{itemize}
+
+\subsection{Closure of a set of attributes}
+
+$X^+$, the closure of $X$ under $F$, is the set of all attributes determined by $X$. The algorithm is six lines and must be written out in the exam:
+
+\begin{enumerate}
+\item Start with \texttt{result} $= X$.
+\item Repeat: for each FD $A \to B$ in $F$, if $A \subseteq \texttt{result}$, add $B$ to \texttt{result}.
+\item Stop when \texttt{result} stops changing.
+\end{enumerate}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q3B.} Illustrate how attribute closure is determined with respect to a set of functional dependencies and its significance. \mkmarks{10}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{Worked closure.} Let $R(A,B,C,D,E)$ with $F = \{A \to BC,\ CD \to E,\ B \to D,\ E \to A\}$. Compute $A^+$:
+
+\begin{center}\small
+\begin{tabularx}{0.9\textwidth}{>{\bfseries}p{0.08\textwidth} X >{\bfseries}p{0.28\textwidth}}
+\toprule Pass & Rule applied & Result\\
+\midrule
+0 & start & $A$\\
+1 & $A \to BC$ & $ABC$\\
+2 & $B \to D$ & $ABCD$\\
+3 & $CD \to E$ & $ABCDE$\\
+4 & nothing new & $ABCDE$ = $R$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Significance.} Closure answers three questions at once:
+\begin{enumerate}
+\item \textbf{Is $X$ a superkey?} $X$ is a superkey exactly when $X^+ = R$.
+\item \textbf{Does $X \to Y$ follow from $F$?} Exactly when $Y \subseteq X^+$. This is how you test whether an FD is implied, so it is the basis of minimal-cover computation.
+\item \textbf{What are the candidate keys?} Compute the closure of each candidate attribute set; the minimal ones that equal $R$ are the keys.
+\end{enumerate}
+\end{solbox}
+
+\subsection{Finding the candidate keys quickly}
+
+Two shortcuts save the whole question:
+
+\begin{enumerate}
+\item An attribute that never appears on the right-hand side of any FD \emph{must} be in every candidate key.
+\item An attribute that never appears on the left-hand side of any FD \emph{cannot} be in any candidate key.
+\end{enumerate}
+
+Then close the mandatory set and, if it is not yet $R$, try adding one attribute at a time.
+
+\subsection{Minimal (irreducible, canonical) cover}
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q14(a).} Write the steps for computing the minimal cover of a set of functional dependencies. Given $A \to B$, $ABCD \to E$, $EF \to GH$, $ACDF \to EG$, compute the minimal cover. \mkmarks{9}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{The algorithm.}
+\begin{enumerate}
+\item \textbf{Split every right-hand side} into single attributes, using decomposition.
+\item \textbf{Remove extraneous attributes from left-hand sides.} For each FD $X \to A$ and each $B \in X$, test whether $(X - B)^+$ contains $A$ using the \emph{current} set. If it does, $B$ is extraneous; replace $X$ by $X - B$.
+\item \textbf{Remove redundant FDs.} For each FD $X \to A$, compute $X^+$ with that FD temporarily deleted. If $A$ is still in the closure, delete the FD.
+\end{enumerate}
+
+\textbf{Step 1 --- split.}
+$F = \{A \to B,\ ABCD \to E,\ EF \to G,\ EF \to H,\ ACDF \to E,\ ACDF \to G\}$.
+
+\textbf{Step 2 --- extraneous left-hand attributes.}
+\begin{itemize}
+\item $ABCD \to E$: try dropping $B$. $ACD^+ = ACDB$ (via $A \to B$), then $ABCD \to E$ gives $E$. So $B$ is extraneous: $ACD \to E$. Dropping $A$, $C$ or $D$ instead gives no $E$, so $ACD \to E$ is minimal.
+\item $ACDF \to E$: $ACD \to E$ already exists and $ACD \subseteq ACDF$, so $F$ is extraneous here; the FD collapses to $ACD \to E$, a duplicate.
+\item $ACDF \to G$: none of $A, C, D, F$ is extraneous, so it stays as written.
+\item $EF \to G$ and $EF \to H$: neither side has an extraneous attribute.
+\end{itemize}
+Current set: $\{A \to B,\ ACD \to E,\ EF \to G,\ EF \to H,\ ACDF \to G\}$.
+
+\textbf{Step 3 --- redundant FDs.}
+\begin{itemize}
+\item $ACDF \to G$ is redundant: $ACDF^+$ without it gives $A, C, D, F$, then $A \to B$ adds $B$, then $ACD \to E$ adds $E$, and now $EF \to G$ applies. So $G$ is derivable; delete the FD.
+\item $A \to B$, $ACD \to E$, $EF \to G$ and $EF \to H$ are each non-redundant.
+\end{itemize}
+
+\textbf{Answer:} $\{A \to B,\ ACD \to E,\ EF \to G,\ EF \to H\}$, written $\{A \to B,\ ACD \to E,\ EF \to GH\}$.
+
+\textbf{Check you can do:} the original set and the minimal cover must each imply the other. $F$ implies the cover because the cover was derived from it by equivalence-preserving steps, and the cover implies $ACDF \to EG$ because $ACD \to E$ and then $EF \to G$ give $G$ from $ACDF$.
+\end{solbox}
+
+\begin{dangerbox}
+\textbf{The order matters, and students get this wrong.} Do step 2 fully before step 3. If you delete FDs first, the closure tests in step 2 use a weaker set and you will keep attributes that are actually extraneous. Also: when testing whether $B$ is extraneous in $X \to A$, you may use \emph{all other} FDs plus $A \to B$'s siblings --- but not the FD you are editing with $B$ still in it.
+\end{dangerbox}
+
+\section{Why normalize: redundancy and its three anomalies}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q3A (first part).} Mention the anomalies caused by redundancy. \mkmarks{part of 10}
+\end{pyqbox}
+
+Take one careless table and watch what goes wrong.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{c c c c c}
+\toprule sid & sname & cid & cname & instructor (dept)\\
+\midrule
+1 & Asha & C1 & DBMS & Ramesh (CSE)\\
+1 & Asha & C2 & Networks & Suresh (CSE)\\
+2 & Binu & C1 & DBMS & Ramesh (CSE)\\
+3 & Ciya & C3 & Maths & Latha (Maths)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The student's name is stored once per course taken; the instructor's department once per enrolment. That is \textbf{redundancy}, and it produces three distinct anomalies:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.14\textwidth} X X}
+\toprule Anomaly & What happens & Example here\\
+\midrule
+Insertion & You cannot record a fact without inventing an unrelated fact. & You cannot add course C4 (with instructor Deepa) until some student enrols in it.\\
+Deletion & Deleting one fact destroys another unrelated fact. & If Binu is the only student in C1 and you delete him, you also destroy the fact that C1 is taught by Ramesh.\\
+Updation & One change must be made in many places; miss one and the database contradicts itself. & Ramesh moves to ECE: every row mentioning C1 must change.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Normalisation removes redundancy by decomposing on functional dependencies, so that each fact is stored exactly once. The cost is that queries need joins; that trade-off is the whole subject.
+
+\section{The normal forms}
+
+\subsection{First normal form (1NF)}
+
+\textbf{Definition:} every attribute holds only \emph{atomic} values, and there are no repeating groups or nested relations.
+
+A table with \texttt{phone = '9847, 9902'} or with columns \texttt{phone1, phone2, phone3} is not in 1NF. The fix is a separate table \texttt{StudentPhone(sid, phone)}.
+
+\subsection{Second normal form (2NF)}
+
+\textbf{Definition:} the relation is in 1NF, and no \emph{non-prime} attribute is partially dependent on a candidate key --- that is, no proper subset of a candidate key determines a non-prime attribute.
+
+2NF can only be violated when the key is composite. If the primary key is a single attribute, the relation is automatically in 2NF.
+
+\textbf{Violation:} \texttt{Enrol(sid, cid, sname, cname)} with key $(sid, cid)$ and $sid \to sname$. Since $sid$ is a proper subset of the key and $sname$ is non-prime, this is a partial dependency.
+
+\textbf{Fix:} \texttt{Student(sid, sname)}, \texttt{Course(cid, cname)}, \texttt{Enrol(sid, cid)}.
+
+\subsection{Third normal form (3NF)}
+
+\textbf{Definition, in the form that is easiest to test:} for every non-trivial FD $X \to A$, either $X$ is a superkey, \emph{or} $A$ is a prime attribute.
+
+Equivalently: 2NF plus no transitive dependency of a non-prime attribute on a key through a non-key.
+
+\textbf{Violation:} \texttt{Student(sid, sname, dept, hod)} with $sid \to dept$ and $dept \to hod$. Here $dept$ is not a superkey and $hod$ is non-prime, so $sid \to dept \to hod$ is transitive.
+
+\textbf{Fix:} \texttt{Student(sid, sname, dept)}, \texttt{Dept(dept, hod)}.
+
+\subsection{Boyce-Codd normal form (BCNF)}
+
+\textbf{Definition:} for every non-trivial FD $X \to A$, $X$ is a superkey. Every determinant must be a key.
+
+BCNF is stricter than 3NF: it also forbids a non-prime attribute determining a \emph{prime} attribute. The classic violation is a relation with overlapping candidate keys:
+
+\texttt{Teach(student, subject, teacher)}, where one teacher teaches exactly one subject, and each student takes each subject from one teacher: $teacher \to subject$ and $(student, subject) \to teacher$. The only key is $(student, subject)$. $teacher$ is not a superkey, and $subject$ \emph{is} prime --- so 3NF is satisfied but BCNF is not.
+
+\textbf{Fix:} \texttt{TeacherSubject(teacher, subject)}, \texttt{StudentTeacher(student, teacher)}. Note the price: the FD $(student, subject) \to teacher$ is no longer enforceable without a join, so this decomposition is lossless but \emph{not} dependency-preserving. That is the standard trade-off, and it is worth a sentence in any BCNF answer.
+
+\subsection{The ladder in one table}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.09\textwidth} X >{\bfseries}p{0.26\textwidth}}
+\toprule Form & Test & What it removes\\
+\midrule
+1NF & All values atomic & Repeating groups, nested tables\\
+2NF & 1NF + no partial dependency & Non-prime attribute depending on part of a composite key\\
+3NF & Every determinant is a superkey, \emph{or} the dependent is prime & Transitive dependency on a non-key\\
+BCNF & Every determinant is a superkey & All remaining FD-based redundancy\\
+4NF & BCNF + every determinant of a non-trivial MVD is a superkey & Independent multivalued facts in one table\\
+5NF & 4NF + every join dependency is implied by the candidate keys & Lossless-join redundancy\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Worked: find the highest normal form}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q3A.} For the relation $R$ with $\{A,B,C,D,E,F\}$ and functional dependencies $F = \{BC \to D,\ BC \to E,\ D \to B,\ D \to E,\ D \to C,\ E \to B\}$, determine the highest normal form of $R$. \mkmarks{part of 10}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{Step 1: closure of every attribute.}
+\begin{itemize}
+\item $A^+ = A$ (A appears on no right-hand side).
+\item $B^+ = B$.
+\item $C^+ = C$.
+\item $D^+ = D\,B\,E\,C$ (via $D \to B$, $D \to E$, $D \to C$).
+\item $E^+ = E\,B$.
+\item $F^+ = F$ (F appears nowhere).
+\end{itemize}
+
+\textbf{Step 2: candidate keys.} $A$ and $F$ never appear on a right-hand side, so both must be in every candidate key. Close $AF$: nothing follows. Now add attributes:
+\begin{itemize}
+\item $ADF^+ = A,D,F \to D$ gives $B, E, C$ $\Rightarrow$ $ABCDEF$. So $ADF$ is a key, and it is minimal.
+\item $ABCF^+ = A,B,C,F \to BC \to D,E$ $\Rightarrow$ $ABCDEF$. Minimal.
+\item $ACEF^+ = A,C,E,F \to E \to B \to BC \to D$ $\Rightarrow$ $ABCDEF$. Minimal.
+\end{itemize}
+Candidate keys: $ADF$, $ABCF$, $ACEF$.
+
+\textbf{Step 3: primes.} Every attribute belongs to at least one candidate key: $A$ and $F$ from all three, $D$ from $ADF$, $B$ and $C$ from $ABCF$, $E$ from $ACEF$. So \emph{all six attributes are prime} and there are \emph{no non-prime attributes}.
+
+\textbf{Step 4: test each form.}
+\begin{itemize}
+\item 1NF: yes, atomic by construction.
+\item 2NF: a partial dependency requires a non-prime dependent. There are none, so 2NF holds.
+\item 3NF: the test is ``$X$ is a superkey \emph{or} the dependent is prime''. Every dependent is prime, so 3NF holds.
+\item BCNF: needs every determinant to be a superkey. $BC^+ = BCDE \neq R$, so $BC \to D$ violates BCNF. ($D \to B$ and $E \to B$ violate it too.)
+\end{itemize}
+
+\textbf{Answer: the highest normal form is 3NF.}
+\end{solbox}
+
+\begin{dangerbox}
+\textbf{This question is designed to punish rote answers.} The reflex is to see $BC \to D$ with a partial-looking left side and shout ``2NF''. But 2NF is about partial dependencies on \emph{non-prime} attributes, and here a clever choice of keys makes every attribute prime. The rule to remember:
+\begin{enumerate}
+\item Compute \emph{all} candidate keys first. Many students stop at the first one and get the primes wrong.
+\item If every attribute is prime, 2NF and 3NF are automatically satisfied; only BCNF can fail.
+\end{enumerate}
+\end{dangerbox}
+
+\section{Multivalued dependencies, 4NF and 5NF}
+
+\subsection{Multivalued dependency (MVD)}
+
+$X \to\!\!\to Y$ holds on $R$ if, whenever two tuples agree on $X$, swapping their $Y$ values produces another tuple that is also in $R$. Informally: $Y$ and $Z = R - X - Y$ are \emph{independent} facts about $X$.
+
+The textbook example is \texttt{Class(student, course, hobby)}. A student's courses have nothing to do with his hobbies, but the table forces every course to pair with every hobby:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{c c c}
+\toprule student & course & hobby\\
+\midrule
+Asha & DBMS & Chess\\
+Asha & DBMS & Music\\
+Asha & Networks & Chess\\
+Asha & Networks & Music\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Two rows would do. The other two are forced by the independence, and that is redundancy of a kind FDs cannot express: there is no FD here at all, so this relation is in BCNF and still bad.
+
+\subsection{Fourth normal form}
+
+\textbf{Definition:} $R$ is in 4NF if, for every non-trivial MVD $X \to\!\!\to Y$, $X$ is a superkey.
+
+\textbf{Fix:} split on the MVD into \texttt{StudentCourse(student, course)} and \texttt{StudentHobby(student, hobby)}. The join is lossless because the MVD held.
+
+\textbf{Rule of thumb:} if a table has three columns and two of them vary independently for each value of the third, it needs 4NF.
+
+\subsection{Join dependency and 5NF}
+
+\textbf{Definition:} $R$ is in 5NF (project-join normal form) if every non-trivial \emph{join dependency} of $R$ is implied by its candidate keys. Equivalently: $R$ cannot be losslessly decomposed into three or more relations without losing information.
+
+The standard example is \texttt{SPJ(supplier, part, project)} with the join dependency
+\[
+\bowtie \{(s,p),\ (p,j),\ (s,j)\}.
+\]
+The business rule is: \emph{if a supplier supplies a part, and the part is used in a project, and the supplier supplies to that project, then the supplier supplies that part to that project.} So the ternary table should be three binary tables. 5NF is about ternary relationships that are really three pairwise facts.
+
+\begin{rememberbox}
+\textbf{How to answer a ``list the normal forms'' question} (Nov 2024 Q3B asks exactly this). One line each, in the order 1NF, 2NF, 3NF, BCNF, 4NF, 5NF, and for each say \emph{what dependency it removes}. The table in Section 3.5 is the answer; write its third column as prose.
+\end{rememberbox}
+
+\section{Decomposition}
+
+A decomposition replaces $R$ by $R_1, \dots, R_n$ such that $\bigcup R_i = R$. Two properties matter, and they are \emph{independent} --- you can have one without the other.
+
+\subsection{Lossless-join decomposition}
+
+A decomposition is \textbf{lossless} if $\pi_{R_1}(R) \bowtie \dots \bowtie \pi_{R_n}(R) = R$: joining the pieces gives back exactly the original rows, no more. Otherwise it is \textbf{lossy}, and it has invented rows that never existed --- the worst possible outcome, because the error is silent.
+
+\textbf{Binary test, one line:} $R_1 \bowtie R_2$ is lossless if and only if $(R_1 \cap R_2) \to R_1$ or $(R_1 \cap R_2) \to R_2$. In practice: the common attributes must contain a key of at least one of the two pieces.
+
+\textbf{For three or more pieces: the chase (tableau) test.} Draw a table with one row per fragment and one column per attribute. Put the attribute's own name where the fragment contains it and a distinct subscripted symbol otherwise. Then repeatedly apply each FD: if two rows agree on the left side, make them agree on the right side (adopt the other row's symbol). If some row ends up with its own name in every column, the decomposition is lossless.
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q14(b).} Given $R = \{SSN, ENAME, PNUMBER, PNAME, PLOCATION, HOURS\}$, decomposed into $R_1 = \{SSN, ENAME\}$, $R_2 = \{PNUMBER, PNAME, PLOCATION\}$, $R_3 = \{SSN, PNUMBER, HOURS\}$, with $FD = \{SSN \to ENAME,\ PNUMBER \to \{PNAME, PLOCATION\},\ \{SSN, PNUMBER\} \to HOURS\}$, identify whether the decomposition is lossless or lossy. \mkmarks{9}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{Set up the tableau.} A cell holds the attribute's own name (a ``distinguished'' symbol) if that fragment contains the attribute, otherwise a subscripted non-distinguished symbol.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{c c c c c c c}
+\toprule Row & SSN & ENAME & PNUMBER & PNAME & PLOCATION & HOURS\\
+\midrule
+$R_1$ & SSN & ENAME & $b_{13}$ & $b_{14}$ & $b_{15}$ & $b_{16}$\\
+$R_2$ & $b_{21}$ & $b_{22}$ & PNUMBER & PNAME & PLOCATION & $b_{26}$\\
+$R_3$ & SSN & $b_{32}$ & PNUMBER & $b_{34}$ & $b_{35}$ & HOURS\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Apply $SSN \to ENAME$.} Rows $R_1$ and $R_3$ agree on SSN, so make them agree on ENAME: $b_{32}$ becomes ENAME.
+
+\textbf{Apply $PNUMBER \to PNAME, PLOCATION$.} Rows $R_2$ and $R_3$ agree on PNUMBER, so $b_{34}$ becomes PNAME and $b_{35}$ becomes PLOCATION.
+
+\textbf{Now row $R_3$ reads:} SSN, ENAME, PNUMBER, PNAME, PLOCATION, HOURS --- every cell distinguished.
+
+\textbf{Conclusion: the decomposition is lossless-join.} It is also \emph{dependency-preserving}, because each FD sits entirely inside one fragment: $SSN \to ENAME$ in $R_1$, $PNUMBER \to PNAME, PLOCATION$ in $R_2$, and $(SSN, PNUMBER) \to HOURS$ in $R_3$. This is an unusually good decomposition and worth saying so.
+\end{solbox}
+
+\begin{dangerbox}
+\textbf{Lossy does not mean ``loses rows''.} A lossy decomposition is one whose join produces \emph{extra} rows --- spurious tuples. The name is historical and misleading, and examiners notice when you define it backwards.
+\end{dangerbox}
+
+\subsection{Dependency preservation}
+
+A decomposition is \textbf{dependency-preserving} if every FD in $F$ can be enforced by looking at one fragment alone. Formally, with $F_i$ the projection of $F$ onto $R_i$, the decomposition preserves dependencies if $(F_1 \cup \dots \cup F_n)^+ = F^+$.
+
+Why it matters: if an FD crosses fragments, the only way to check it is to join them, which is expensive and is exactly what normalisation was supposed to avoid.
+
+\begin{itemize}
+\item \textbf{The 3NF synthesis algorithm always gives both} lossless join and dependency preservation.
+\item \textbf{The BCNF decomposition algorithm guarantees lossless join but may lose dependency preservation} (the teacher--subject example earlier).
+\end{itemize}
+
+That trade-off is the standard essay answer to ``why not always go to BCNF?''.
+
+\subsection{The 3NF synthesis algorithm}
+
+\begin{enumerate}
+\item Compute a minimal cover $F_c$.
+\item For each FD $X \to A$ in $F_c$, create a relation $XA$; merge FDs with the same left side.
+\item If no created relation contains a candidate key of $R$, add one relation consisting of a candidate key.
+\item Remove any relation that is a subset of another.
+\end{enumerate}
+
+\section{Worked: normalizing one table end to end}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Given & \texttt{Result(sid, sname, cid, cname, instructor, dept)} with $sid \to sname$; $cid \to cname, instructor$; $instructor \to dept$\\
+Candidate key & $(sid, cid)$ --- neither alone determines a row\\
+1NF & Already atomic\\
+2NF & \textbf{Fails}: $sid \to sname$ is partial ($sid \subset$ key, $sname$ non-prime); $cid \to cname, instructor$ is partial too\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Decompose on the partial dependencies:}
+\texttt{Student(sid, sname)}, \texttt{Course(cid, cname, instructor)}, \texttt{Enrol(sid, cid)}.
+
+\textbf{Check 3NF.} In \texttt{Course}, $cid \to cname, instructor$ is fine (cid is the key), but $instructor \to dept$ has a non-superkey determinant and a non-prime dependent. \textbf{Fails 3NF.}
+
+\textbf{Decompose again:} \texttt{Course(cid, cname, instructor)}, \texttt{Instructor(instructor, dept)}.
+
+\textbf{Final schema:}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Relation & Columns\\
+\midrule
+STUDENT & \underline{sid}, sname\\
+COURSE & \underline{cid}, cname, instructor\\
+INSTRUCTOR & \underline{instructor}, dept\\
+ENROL & \underline{sid, cid}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Verify.} Every relation's determinants are keys, so the schema is in BCNF. The decomposition is lossless (each step split on an FD whose left side is the key of one piece) and dependency-preserving (every FD lies inside a single relation). No join is needed to enforce any constraint.
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Minimal cover (9--10 marks).} Three numbered steps, then the working shown set by set with the closure computation visible at each deletion. Show the set \emph{after} each step; a bare final answer scores about a third.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Highest normal form (10 marks).} Closures of all attributes, all candidate keys, the prime/non-prime split, then a line for each normal form saying satisfied or violated \emph{with the offending FD named}. Finish with the verdict.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Lossless or lossy (9 marks).} Build the tableau, apply each FD in turn and show the updated row, point at the fully distinguished row, then state the verdict. Add one line on dependency preservation if the marks allow.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Normalize this relation (10 marks).} Candidate key, then 1NF/2NF/3NF in order, decomposing at each failure and naming the dependency you decomposed on. Finish with the final schema and a BCNF check.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item Define a functional dependency. When is it trivial?
+\item State Armstrong's three axioms and the three derived rules.
+\item Give the attribute-closure algorithm.
+\item How do you test whether $X$ is a superkey using closure?
+\item Give the three steps of minimal-cover computation, in order.
+\item Name the three anomalies caused by redundancy.
+\item Define 2NF and give an example of a violation.
+\item Define 3NF in the ``superkey or prime'' form.
+\item State the BCNF condition and give the teacher--subject counterexample.
+\item What does an MVD mean in plain English?
+\item State the 4NF condition.
+\item What is a join dependency, and which normal form removes it?
+\item State the binary lossless-join test.
+\item Differentiate lossless-join and dependency-preserving decomposition.
+\item Which normal form can always be reached with both properties?
+\item Why can BCNF lose dependency preservation?
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item $X \to Y$: tuples agreeing on $X$ agree on $Y$. Trivial when $Y \subseteq X$.
+\item Reflexivity, augmentation, transitivity; union, decomposition, pseudo-transitivity.
+\item Start with $X$; repeatedly add each FD's right side whose left side is already in the result; stop when stable.
+\item $X$ is a superkey exactly when $X^+ = R$.
+\item Split right sides; remove extraneous left-hand attributes; remove redundant FDs. In that order.
+\item Insertion, deletion, updation.
+\item No non-prime attribute depends on part of a composite key. \texttt{Enrol(sid,cid,sname)} with $sid \to sname$.
+\item Every non-trivial $X \to A$ has $X$ a superkey or $A$ prime.
+\item Every determinant is a superkey; $teacher \to subject$ with key $(student, subject)$.
+\item $Y$ and the rest of the row vary independently for each $X$.
+\item Every non-trivial MVD's left side is a superkey.
+\item A lossless decomposition into three or more pieces; 5NF removes it.
+\item Lossless iff the common attributes determine one of the two fragments.
+\item Lossless: the join restores exactly $R$. Dependency-preserving: every FD can be checked inside one fragment.
+\item 3NF, by the synthesis algorithm.
+\item Because some FDs cross the fragment boundaries, as in the teacher--subject split.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{FD}\\
+$X \to Y$: same $X$ $\Rightarrow$ same $Y$\\
+trivial if $Y \subseteq X$\\[5pt]
+\textbf{ARMSTRONG}\\
+reflexivity, augmentation, transitivity\\
++ union, decomposition, pseudo-transitivity\\[5pt]
+\textbf{CLOSURE}\\
+start $X$; add RHS when LHS inside;\\
+repeat to fixpoint\\
+$X$ superkey $\iff X^+ = R$\\
+$X \to Y$ follows $\iff Y \subseteq X^+$\\[5pt]
+\textbf{KEYS}\\
+attribute never on RHS $\Rightarrow$ in every key\\
+attribute never on LHS $\Rightarrow$ in no key\\[5pt]
+\textbf{MINIMAL COVER}\\
+split RHS $\to$ drop extraneous LHS\\
+$\to$ drop redundant FDs\\[5pt]
+\textbf{ANOMALIES}\\
+insert, delete, update\\[5pt]
+\textbf{NORMAL FORMS}\\
+1NF atomic\\
+2NF no partial dependency\\
+3NF superkey or prime\\
+BCNF every determinant a key\\
+4NF MVD left side a superkey\\
+5NF join dependency implied by keys\\[5pt]
+\textbf{DECOMPOSITION}\\
+lossless: common attrs contain a key\\
+chase: a row becomes all-distinguished\\
+3NF synthesis: lossless + preserving\\
+BCNF: lossless, may lose preservation\\[5pt]
+\textbf{TRAPS}\\
+all attributes prime $\Rightarrow$ 2NF and 3NF\\
+hold automatically; only BCNF can fail\\
+lossy means \emph{extra} rows, not fewer\\
+minimal cover: fix LHS before dropping FDs
+\end{multicols}
+
+\vfill
+\begin{center}\textit{Every closure in this module was computed by hand and cross-checked: the minimal cover is $\{A \to B,\ ACD \to E,\ EF \to GH\}$ and the $R(ABCDEF)$ relation reaches exactly 3NF.}\end{center}
+
+\end{document}

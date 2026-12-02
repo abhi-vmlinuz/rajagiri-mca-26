@@ -1,0 +1,550 @@
+% ============================================================
+% DBMS PRACTICAL - EXAM CHEAT SHEET
+% Adapted from the latex-report project template.
+% Oracle SQL / PL/SQL. No TCL, no triggers (per user request).
+% ============================================================
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=0.7in]{geometry}
+\usepackage{mathptmx}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{caption}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny,
+  captionpos=b,
+  columns=fullflexible,
+  backgroundcolor=\color{gray!5},
+  keywordstyle=\color{blue!70!black},
+  commentstyle=\color{gray!60!black},
+  stringstyle=\color{red!60!black}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small DBMS Practical - Cheat Sheet}
+\lhead{\small Oracle SQL \& PL/SQL}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\title{\Large\textbf{DBMS Practical Examination}\\[0.3em]\large SQL and PL/SQL Cheat Sheet}
+\author{Prepared from CAE-1 / CAE-2 question papers}
+\date{\today}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\section*{Quick index}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+Section & What it covers \\
+\midrule
+1 & DDL - create, alter, constraints \\
+2 & DML - insert, update, delete, select, groups, CASE, dates \\
+3 & Joins - inner, left, right, full \\
+4 & Subqueries - AVG, IN, EXISTS, ALL/ANY \\
+5 & PL/SQL - anonymous block, cursor, procedure, function \\
+6 & Common errors and exam traps \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The exam pattern used in the available papers is: \textbf{Part A} - ten SQL questions for 20 marks, and \textbf{Part B} - two PL/SQL programs for 10 marks. The same question templates repeat across six different database domains; only table and column names change.
+
+\section{DDL}
+
+\subsection{Create a table with constraints}
+
+\begin{lstlisting}[language=SQL,caption={CREATE TABLE with constraints}]
+CREATE TABLE Guest (
+  guest_id   NUMBER PRIMARY KEY,
+  guest_name VARCHAR2(40) NOT NULL,
+  phone      VARCHAR2(15),
+  city       VARCHAR2(30),
+  age        NUMBER,
+  email      VARCHAR2(50) UNIQUE
+);
+
+CREATE TABLE Booking (
+  booking_id NUMBER PRIMARY KEY,
+  guest_id   NUMBER REFERENCES Guest(guest_id),
+  room_id    NUMBER REFERENCES Room(room_id),
+  check_in_date DATE,
+  number_of_days NUMBER
+);
+\end{lstlisting}
+
+Constraints: \texttt{PRIMARY KEY}, \texttt{FOREIGN KEY ... REFERENCES}, \texttt{NOT NULL}, \texttt{UNIQUE}, \texttt{CHECK}. A composite key is written as a table constraint: \texttt{PRIMARY KEY (a, b)}.
+
+\subsection{Alter a table}
+
+\textbf{Exam question (CAE-1 Set 1 Q4):} Add a column \texttt{email VARCHAR2(50)} to the Doctor table.
+
+\begin{lstlisting}[language=SQL,caption={CAE-1 Set 1 Q4}]
+ALTER TABLE Doctor ADD email VARCHAR2(50);
+\end{lstlisting}
+
+\textbf{Exam question (CAE-1 Set 1 Q5):} Add a constraint to ensure that patient age does not exceed 120.
+
+\begin{lstlisting}[language=SQL,caption={CAE-1 Set 1 Q5}]
+ALTER TABLE Patient
+ADD CONSTRAINT chk_patient_age CHECK (age <= 120);
+\end{lstlisting}
+
+\subsection{Removing objects}
+
+\begin{lstlisting}[language=SQL]
+DROP TABLE Room PURGE;
+TRUNCATE TABLE Room;   % removes all rows, keeps structure
+\end{lstlisting}
+
+\section{DML}
+
+\subsection{Insert, update, delete}
+
+\begin{lstlisting}[language=SQL]
+INSERT INTO Guest (guest_id, guest_name, city)
+VALUES (201, 'Arun Kumar', 'Kochi');
+
+UPDATE Doctor SET salary = salary * 1.08 WHERE doctor_id = 101;
+
+DELETE FROM Guest WHERE guest_id = 999;
+\end{lstlisting}
+
+\textbf{Exam question (CAE-1 Set 2 Q6):} Increase the stock of a product by 25 units.
+
+\begin{lstlisting}[language=SQL]
+UPDATE Product SET stock = stock + 25 WHERE product_id = 101;
+\end{lstlisting}
+
+\subsection{Grouping and aggregate functions}
+
+Aggregates: \texttt{COUNT}, \texttt{SUM}, \texttt{AVG}, \texttt{MAX}, \texttt{MIN}. Non-aggregated selected columns must appear in \texttt{GROUP BY}. \texttt{HAVING} filters groups; \texttt{WHERE} filters rows before grouping.
+
+\textbf{Exam question (CAE-1 Set 1 Q11):} Display each gender with patient count, average age, highest and lowest bill amount, only where average bill is above 10000.
+
+\begin{lstlisting}[language=SQL,caption={GROUP BY with HAVING}]
+SELECT gender,
+       COUNT(*)        AS patient_count,
+       AVG(age)        AS average_age,
+       MAX(bill_amount) AS highest_bill,
+       MIN(bill_amount) AS lowest_bill
+FROM   Patient
+GROUP  BY gender
+HAVING AVG(bill_amount) > 10000
+ORDER  BY AVG(bill_amount) DESC;
+\end{lstlisting}
+
+\subsection{CASE expression}
+
+\textbf{Exam question (CAE-1 Set 1 Q9):} Display patients with bill above 10000 along with a Bill Category.
+
+\begin{lstlisting}[language=SQL,caption={CASE expression}]
+SELECT patient_name, bill_amount,
+       CASE
+         WHEN bill_amount > 25000 THEN 'HIGH'
+         ELSE 'NORMAL'
+       END AS bill_category
+FROM   Patient
+WHERE  bill_amount > 10000;
+\end{lstlisting}
+
+\subsection{Date functions}
+
+\begin{lstlisting}[language=SQL]
+TRUNC(SYSDATE - admission_date)                  -- days since admission
+TRUNC(MONTHS_BETWEEN(SYSDATE, join_date))        -- months since joining
+TRUNC(MONTHS_BETWEEN(SYSDATE, joining_date)/12)  -- completed years
+\end{lstlisting}
+
+\textbf{Exam question (CAE-1 Set 4 Q10):} Employee name, joining date and completed years of service for employees who joined before 2023.
+
+\begin{lstlisting}[language=SQL]
+SELECT employee_name, joining_date,
+       TRUNC(MONTHS_BETWEEN(SYSDATE, joining_date)/12) AS completed_years
+FROM   Employee
+WHERE  joining_date < DATE '2023-01-01'
+ORDER  BY completed_years DESC;
+\end{lstlisting}
+
+\section{Joins}
+
+\subsection{The rule}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+Question wording & Join to use \\
+\midrule
+``display ... for all X'' / no special word & INNER JOIN \\
+``all X, including those with no Y'' & X LEFT OUTER JOIN Y \\
+``all Y, including those with no X'' & X RIGHT OUTER JOIN Y \\
+``including unmatched records from both'' & FULL OUTER JOIN \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In \texttt{A LEFT JOIN B}, all rows of \textbf{A} are kept. In \texttt{A RIGHT JOIN B}, all rows of \textbf{B} are kept. Circle the table the question says ``all'' about, then put it on the preserved side.
+
+\subsection{Inner join - two tables}
+
+\textbf{Exam question (Set 4 Q1):} Booking ID, guest name and check-in date for all bookings.
+
+\begin{lstlisting}[language=SQL,caption={INNER JOIN, two tables}]
+SELECT b.booking_id, g.guest_name, b.check_in_date
+FROM   HR_BOOKING b
+INNER JOIN HR_GUEST g ON b.guest_id = g.guest_id;
+\end{lstlisting}
+
+\subsection{Inner join - three tables}
+
+\textbf{Exam question (Set 4 Q3):} Guest name, room type, check-in date and number of days for every booking.
+
+\begin{lstlisting}[language=SQL,caption={INNER JOIN, three tables}]
+SELECT g.guest_name, r.room_type, b.check_in_date, b.number_of_days
+FROM   HR_GUEST g
+JOIN   HR_BOOKING b ON g.guest_id = b.guest_id
+JOIN   HR_ROOM   r ON b.room_id  = r.room_id;
+\end{lstlisting}
+
+\subsection{Outer joins}
+
+\textbf{Exam question (Set 4 Q4):} All rooms with booking IDs, including rooms not booked. Use LEFT OUTER JOIN.
+
+\begin{lstlisting}[language=SQL,caption={LEFT OUTER JOIN}]
+SELECT r.room_id, r.room_type, b.booking_id
+FROM   HR_ROOM r
+LEFT OUTER JOIN HR_BOOKING b ON r.room_id = b.room_id;
+\end{lstlisting}
+
+\textbf{Exam question (Set 4 Q5):} The same result using RIGHT OUTER JOIN with BOOKING on the left and ROOM on the right. ROOM is preserved because it is on the right.
+
+\begin{lstlisting}[language=SQL,caption={RIGHT OUTER JOIN}]
+SELECT r.room_id, r.room_type, b.booking_id
+FROM   HR_BOOKING b
+RIGHT OUTER JOIN HR_ROOM r ON b.room_id = r.room_id;
+\end{lstlisting}
+
+\textbf{Exam question (Set 1 Q4):} All student and department details, including unmatched rows from both tables.
+
+\begin{lstlisting}[language=SQL]
+SELECT s.student_name, d.dept_name
+FROM   CC_STUDENT s
+FULL OUTER JOIN CC_DEPARTMENT d ON s.dept_id = d.dept_id;
+\end{lstlisting}
+
+\subsection{Join traps}
+
+\begin{itemize}[leftmargin=1.4em]
+  \item Missing \texttt{ON} produces a Cartesian product: 4 guests times 5 rooms equals 20 rows.
+  \item Writing \texttt{s.vehicle\_id = s.vehicle\_id} is always true and gives the same Cartesian product. Each \texttt{ON} must reference one alias from each side.
+  \item Unmatched rows appear as NULL on the preserved side. If a result has no NULLs, re-check the outer join direction.
+\end{itemize}
+
+\section{Subqueries}
+
+\subsection{Comparison with AVG - one value}
+
+\textbf{Exam question (Set 4 Q7):} Rooms whose rate is greater than the average rate of all rooms.
+
+\begin{lstlisting}[language=SQL,caption={Scalar subquery with AVG}]
+SELECT room_id, room_type, rate_per_day
+FROM   HR_ROOM
+WHERE  rate_per_day > (SELECT AVG(rate_per_day) FROM HR_ROOM);
+\end{lstlisting}
+
+\subsection{IN - a list of values}
+
+\textbf{Exam question (Set 4 Q8):} Guests who made at least one booking for a room on floor 5 or above.
+
+\begin{lstlisting}[language=SQL,caption={IN with subquery}]
+SELECT guest_id, guest_name
+FROM   HR_GUEST
+WHERE  guest_id IN (
+         SELECT b.guest_id
+         FROM   HR_BOOKING b JOIN HR_ROOM r ON b.room_id = r.room_id
+         WHERE  r.floor_number >= 5
+       );
+\end{lstlisting}
+
+The subquery must select the column that matches the outer \texttt{WHERE} column, and must return one column only. Keep the filtering condition inside the subquery.
+
+\subsection{EXISTS and NOT EXISTS}
+
+\textbf{Exam question (Set 4 Q9 and Q10):} Rooms with at least one booking; guests with no booking.
+
+\begin{lstlisting}[language=SQL,caption={EXISTS and NOT EXISTS}]
+SELECT room_id, room_type
+FROM   HR_ROOM r
+WHERE  EXISTS (SELECT 1 FROM HR_BOOKING b WHERE b.room_id = r.room_id);
+
+SELECT guest_id, guest_name
+FROM   HR_GUEST g
+WHERE  NOT EXISTS (SELECT 1 FROM HR_BOOKING b WHERE b.guest_id = g.guest_id);
+\end{lstlisting}
+
+The subquery references the outer alias - that is the correlation. \texttt{SELECT 1} is a convention; the columns do not matter, only whether a row exists. The papers use \texttt{NOT EXISTS} rather than \texttt{NOT IN} because \texttt{NOT IN} with a NULL in the list returns no rows.
+
+\subsection{ALL and ANY}
+
+\textbf{Exam question (Set 2 Q10):} Doctors whose consultation fee is greater than the fee of all doctors in Pediatrics.
+
+\begin{lstlisting}[language=SQL,caption={ALL operator}]
+SELECT doctor_id, doctor_name, consultation_fee
+FROM   HM_DOCTOR
+WHERE  consultation_fee > ALL (
+         SELECT consultation_fee
+         FROM   HM_DOCTOR
+         WHERE  specialization = 'Pediatrics'
+       );
+\end{lstlisting}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+Condition & Equivalent \\
+\midrule
+\texttt{$>$ ALL (list)} & \texttt{$>$ (SELECT MAX(...))} \\
+\texttt{$<$ ALL (list)} & \texttt{$<$ (SELECT MIN(...))} \\
+\texttt{$>$ ANY (list)} & \texttt{$>$ (SELECT MIN(...))} \\
+\texttt{$<$ ANY (list)} & \texttt{$<$ (SELECT MAX(...))} \\
+\texttt{= ANY (list)} & \texttt{IN} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Subquery quick reference}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+Pattern & Returns & Typical wording \\
+\midrule
+\texttt{$>$ (SELECT AVG(...))} & one value & greater than the average \\
+\texttt{IN (SELECT ...)} & many values & who have ordered / belong to \\
+\texttt{EXISTS (SELECT 1 ...)} & true/false & at least one \\
+\texttt{NOT EXISTS} & true/false & who have not \\
+\texttt{$>$ ALL (SELECT ...)} & many values & greater than all \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{PL/SQL}
+
+\subsection{Block structure}
+
+\begin{lstlisting}[language=SQL,caption={Anonymous block skeleton}]
+SET SERVEROUTPUT ON
+DECLARE
+  v_name TableName.column%TYPE;
+BEGIN
+  SELECT column INTO v_name FROM TableName WHERE id = &id;
+  DBMS_OUTPUT.PUT_LINE('Name: ' || v_name);
+EXCEPTION
+  WHEN NO_DATA_FOUND THEN
+    DBMS_OUTPUT.PUT_LINE('No record found');
+END;
+/
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \texttt{SET SERVEROUTPUT ON} is required to see printed output.
+  \item \texttt{\%TYPE} copies a column's datatype. Every declaration ends with a semicolon.
+  \item \texttt{SELECT ... INTO} must return exactly one row. Zero rows raises \texttt{NO\_DATA\_FOUND}; more than one raises \texttt{TOO\_MANY\_ROWS}.
+  \item \texttt{\&id} is a substitution variable: SQL*Plus prompts for a value. Run the block with \texttt{/} on its own line.
+  \item \texttt{DBMS\_OUTPUT.PUT\_LINE} prints; \texttt{||} joins text to values.
+\end{itemize}
+
+\subsection{Anonymous block with NO\_DATA\_FOUND}
+
+\textbf{Exam question (Set 5 Q11):} Accept a customer ID, display name, email, city and join date, with a message when the ID does not exist.
+
+\begin{lstlisting}[language=SQL,caption={Anonymous block, Set 5 Q11}]
+SET SERVEROUTPUT ON
+DECLARE
+  v_name  OS_CUSTOMER.customer_name%TYPE;
+  v_email OS_CUSTOMER.email%TYPE;
+  v_city  OS_CUSTOMER.city%TYPE;
+  v_date  OS_CUSTOMER.join_date%TYPE;
+BEGIN
+  SELECT customer_name, email, city, join_date
+  INTO   v_name, v_email, v_city, v_date
+  FROM   OS_CUSTOMER
+  WHERE  customer_id = &id;
+
+  DBMS_OUTPUT.PUT_LINE('Name: ' || v_name);
+  DBMS_OUTPUT.PUT_LINE('Email: ' || v_email);
+  DBMS_OUTPUT.PUT_LINE('City: ' || v_city);
+  DBMS_OUTPUT.PUT_LINE('Join Date: ' || v_date);
+EXCEPTION
+  WHEN NO_DATA_FOUND THEN
+    DBMS_OUTPUT.PUT_LINE('No record found for this ID');
+END;
+/
+\end{lstlisting}
+
+Mark allocation: declare variables, select into, print every requested field, handle the exception, print a meaningful message.
+
+\subsection{Explicit cursor}
+
+Used for many rows. The four required steps are \texttt{OPEN}, \texttt{FETCH}, \texttt{EXIT WHEN}, \texttt{CLOSE}.
+
+\textbf{Exam question (Set 6 Q12):} Explicit cursor for service ID, date, charge, vehicle number and mechanic name.
+
+\begin{lstlisting}[language=SQL,caption={Explicit cursor, Set 6 Q12}]
+SET SERVEROUTPUT ON
+DECLARE
+  CURSOR c_svc IS
+    SELECT s.service_id, s.service_date, s.service_charge,
+           v.vehicle_number, m.mechanic_name
+    FROM   VS_SERVICE s
+    JOIN   VS_VEHICLE  v ON s.vehicle_id  = v.vehicle_id
+    JOIN   VS_MECHANIC m ON s.mechanic_id = m.mechanic_id
+    ORDER  BY s.service_id;
+  r c_svc%ROWTYPE;
+BEGIN
+  OPEN c_svc;
+  LOOP
+    FETCH c_svc INTO r;
+    EXIT WHEN c_svc%NOTFOUND;
+    DBMS_OUTPUT.PUT_LINE(r.service_id || ' | ' ||
+                         r.service_date || ' | ' ||
+                         r.service_charge || ' | ' ||
+                         r.vehicle_number || ' | ' || r.mechanic_name);
+  END LOOP;
+  CLOSE c_svc;
+END;
+/
+\end{lstlisting}
+
+\texttt{\%ROWTYPE} declares one record with all cursor columns. \texttt{\%NOTFOUND} is true after the last row has been fetched, so \texttt{EXIT WHEN} must come after \texttt{FETCH}. Other cursor attributes: \texttt{\%FOUND}, \texttt{\%ROWCOUNT}, \texttt{\%ISOPEN}. Table aliases exist only inside the cursor's \texttt{SELECT}; on the record use the result column names, for example \texttt{r.service\_id}.
+
+\subsection{Stored procedure}
+
+A named, saved block. Differences from an anonymous block: header is \texttt{CREATE OR REPLACE PROCEDURE name(...)} and \texttt{IS} replaces \texttt{DECLARE}. Call it with \texttt{EXEC}.
+
+\textbf{Exam question (Set 4 Q12):} Procedure accepts a booking ID and displays booking ID, check-in date, days, guest name and room type.
+
+\begin{lstlisting}[language=SQL,caption={Stored procedure, Set 4 Q12}]
+CREATE OR REPLACE PROCEDURE pr_booking
+  (p_id IN HR_BOOKING.booking_id%TYPE) IS
+  v_check_in HR_BOOKING.check_in_date%TYPE;
+  v_days     HR_BOOKING.number_of_days%TYPE;
+  v_guest    HR_GUEST.guest_name%TYPE;
+  v_room     HR_ROOM.room_type%TYPE;
+BEGIN
+  SELECT b.check_in_date, b.number_of_days, g.guest_name, r.room_type
+  INTO   v_check_in, v_days, v_guest, v_room
+  FROM   HR_BOOKING b
+  JOIN   HR_GUEST g ON b.guest_id = g.guest_id
+  JOIN   HR_ROOM  r ON b.room_id  = r.room_id
+  WHERE  b.booking_id = p_id;
+
+  DBMS_OUTPUT.PUT_LINE('Booking ID: ' || p_id);
+  DBMS_OUTPUT.PUT_LINE('Check-in: ' || v_check_in);
+  DBMS_OUTPUT.PUT_LINE('Days: ' || v_days);
+  DBMS_OUTPUT.PUT_LINE('Guest: ' || v_guest);
+  DBMS_OUTPUT.PUT_LINE('Room Type: ' || v_room);
+EXCEPTION
+  WHEN NO_DATA_FOUND THEN
+    DBMS_OUTPUT.PUT_LINE('No booking found for this ID');
+END;
+/
+
+EXEC pr_booking(301);
+\end{lstlisting}
+
+Use \texttt{SHOW ERRORS} if compilation fails. \texttt{IN} is the default parameter mode.
+
+\subsection{Function - bonus, not in the past papers}
+
+A function is like a procedure but must return a value, and can be called inside a SQL statement.
+
+\begin{lstlisting}[language=SQL,caption={Function returning a computed value}]
+CREATE OR REPLACE FUNCTION fn_bill
+  (p_id IN HR_BOOKING.booking_id%TYPE) RETURN NUMBER IS
+  v_bill NUMBER;
+BEGIN
+  SELECT b.number_of_days * r.rate_per_day
+  INTO   v_bill
+  FROM   HR_BOOKING b JOIN HR_ROOM r ON b.room_id = r.room_id
+  WHERE  b.booking_id = p_id;
+  RETURN v_bill;
+EXCEPTION
+  WHEN NO_DATA_FOUND THEN
+    RETURN NULL;
+END;
+/
+
+SELECT booking_id, fn_bill(booking_id) AS bill FROM HR_BOOKING;
+\end{lstlisting}
+
+Every path must return a value, including the exception handler.
+
+\subsection{PL/SQL comparison}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+Feature & Header & Invocation \\
+\midrule
+Anonymous block & \texttt{DECLARE ... BEGIN} & \texttt{/} \\
+Cursor & \texttt{CURSOR c IS SELECT ...} & \texttt{OPEN / FETCH / CLOSE} \\
+Procedure & \texttt{CREATE OR REPLACE PROCEDURE p(...)} & \texttt{EXEC p(101);} \\
+Function & \texttt{CREATE OR REPLACE FUNCTION f(...) RETURN type} & \texttt{SELECT f(101) FROM dual;} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Common errors and exam traps}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+Error or symptom & Cause and fix \\
+\midrule
+ORA-03048 & \texttt{INTO} placed after \texttt{FROM}. Order is \texttt{SELECT ... INTO ... FROM ... WHERE ...}. \\
+PLS-00103 at a declaration & Missing semicolon after a \texttt{\%TYPE} declaration. \\
+ORA-00936 at \texttt{\&id} & No value was typed at the prompt. Paste the block without the final \texttt{/}, then type \texttt{/} and the value. \\
+ORA-01427 & Scalar subquery returned several rows; use \texttt{IN} or an aggregate. \\
+ORA-00913 & Subquery selected more than one column for \texttt{IN}. \\
+Too many rows & A join \texttt{ON} compares one alias to itself, or \texttt{ON} is missing. \\
+No rows selected & String literal copied inaccurately; literals are case and space sensitive. \\
+No output in PL/SQL & \texttt{SET SERVEROUTPUT ON} was not run. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Final checklist}
+
+\begin{enumerate}[leftmargin=1.6em]
+  \item Read the wording for \texttt{all / including / even if} before choosing a join.
+  \item Check every \texttt{ON} uses one alias from each table.
+  \item Wrap scalar subqueries in parentheses; use \texttt{IN} for lists, \texttt{EXISTS} for ``at least one'' and \texttt{NOT EXISTS} for ``none''.
+  \item Copy string literals exactly from the question paper.
+  \item In PL/SQL: end every declaration with \texttt{;}, print all requested fields, and add the exception handler.
+  \item After writing a procedure or function, compile it, then call it with a valid and an invalid ID.
+\end{enumerate}
+
+\end{document}

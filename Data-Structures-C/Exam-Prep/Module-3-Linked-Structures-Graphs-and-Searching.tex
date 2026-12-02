@@ -1,0 +1,436 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA102 -- Module 3: Linked Structures, Graphs and Searching}
+
+\title{\textbf{Module 3: Linked Structures, Trees, Graphs and Searching}\\}
+\author{\large Linked stacks, queues and the circular, doubly and circular-doubly lists;\\[2pt]
+tree and graph terminology, adjacency matrix and list, linear and binary search}
+\date{Exam: Monday 23 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 3.1 to 3.4: linear data structures --- linked stacks, linked queues, circular linked list, double-ended queue, doubly linked list and circular doubly linked list; non-linear structures --- trees and graphs; graph representation by adjacency matrix and adjacency list with their merits and demerits; and searching, both linear and binary.
+
+\textbf{How it is examined.} The Sept 2026 CAE-I took a full 10 marks from this module (graph representations plus binary search, and the circular linked list), and the Oct 2024 CAE-II took another 10 (graph representation merits and demerits, linear versus binary search). The traversal patterns are the same as Module 2's singly linked list, so learn what changes --- and it is only the wrap-around and the extra \sq{prev} pointer.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{Linked stacks and linked queues}
+
+The array implementations in Module 2 have a fixed capacity. Replacing the array with a linked list removes the limit: the only ceiling is available heap memory.
+
+\subsection{Linked stack}
+
+Push and pop at the \textbf{head} of the list, because that is the only $O(1)$ insertion point. \sq{top} becomes the head pointer.
+
+\begin{ccode}
+struct node { int data; struct node *next; };
+struct node *top = NULL;
+
+void push(int x)
+{
+    struct node *n = (struct node *) malloc(sizeof(struct node));
+    if (n == NULL) { printf("Heap exhausted\n"); return; }
+    n->data = x; n->next = top;      /* new node points at the old top */
+    top = n;
+}
+
+int pop(void)
+{
+    struct node *p = top;
+    int x;
+    if (top == NULL) { printf("Stack underflow\n"); return -1; }
+    x = p->data;
+    top = p->next;                   /* the node below becomes the top */
+    free(p);
+    return x;
+}
+\end{ccode}
+
+Notice which error disappeared: \sq{isFull} is gone, because a linked stack cannot be full until \sq{malloc} fails. Say that --- it is the reason the linked implementation exists.
+
+\subsection{Linked queue}
+
+Enqueue at the \textbf{rear} and dequeue at the \textbf{front}, keeping two pointers. Without a \sq{rear} pointer, enqueue would be $O(n)$ because you would have to walk to the end.
+
+\begin{ccode}
+struct node { int data; struct node *next; };
+struct node *front = NULL, *rear = NULL;
+
+void enqueue(int x)
+{
+    struct node *n = (struct node *) malloc(sizeof(struct node));
+    if (n == NULL) return;
+    n->data = x; n->next = NULL;
+    if (rear == NULL) { front = rear = n; return; }   /* first element */
+    rear->next = n;
+    rear = n;
+}
+
+int dequeue(void)
+{
+    struct node *p = front;
+    int x;
+    if (front == NULL) { printf("Queue empty\n"); return -1; }
+    x = p->data;
+    front = p->next;
+    if (front == NULL) rear = NULL;    /* queue became empty */
+    free(p);
+    return x;
+}
+\end{ccode}
+
+The line \sq{if (front == NULL) rear = NULL;} is the one students omit, and it produces a queue that accepts one more element into a stale \sq{rear} --- a classic lab bug worth a mark if you mention it.
+
+\section{The other list shapes}
+
+\subsection{Circular linked list}
+
+In a circular list the last node points back to the first instead of to \sq{NULL}. There is no \sq{NULL} terminator, so every traversal must stop when it returns to the start.
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q3B.} Implement a circular linked list using a C program. \mkmarks{10}
+
+\textbf{Oct 2024 Q15(b).} Write a program to insert an element into a circular linked list. \mkmarks{9}
+\end{pyqbox}
+
+The usual trick is to keep a pointer to the \textbf{last} node rather than the first: then \sq{last->next} is the head, and both insertion at the front and at the rear are $O(1)$.
+
+\begin{ccode}
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node { int data; struct node *next; };
+struct node *last = NULL;          /* last->next is the head */
+
+void insert(int x)
+{
+    struct node *n = (struct node *) malloc(sizeof(struct node));
+    if (n == NULL) return;
+    n->data = x;
+    if (last == NULL) { last = n; n->next = n; }        /* points to itself */
+    else { n->next = last->next; last->next = n; last = n; }
+}
+
+void display(void)
+{
+    struct node *p;
+    if (last == NULL) { printf("empty\n"); return; }
+    p = last->next;                                     /* start at head */
+    do { printf("%d -> ", p->data); p = p->next; }
+    while (p != last->next);                            /* stop at head */
+    printf("(back to head)\n");
+}
+\end{ccode}
+
+Output: \sq{10 -> 20 -> 30 -> (back to head)}.
+
+\textbf{Why use one?} Round-robin scheduling (the process list wraps), a music playlist that loops, and buffer management where the ``next'' item is always defined. The \sq{do-while} is essential: a \sq{while (p != NULL)} loop never terminates in a circular list.
+
+\subsection{Doubly linked list}
+
+Each node keeps \sq{prev} and \sq{next}. The cost is one extra pointer per node; the gain is that you can move backwards and delete a node given only a pointer to it.
+
+\begin{ccode}
+struct dnode {
+    int data;
+    struct dnode *prev;
+    struct dnode *next;
+};
+\end{ccode}
+
+\textbf{Insertion before a node \sq{p}:}
+\begin{ccode}
+n->prev = p->prev;
+n->next = p;
+p->prev->next = n;
+p->prev = n;
+\end{ccode}
+
+\textbf{Deletion of a node \sq{p} (no predecessor search needed):}
+\begin{ccode}
+p->prev->next = p->next;
+if (p->next != NULL) p->next->prev = p->prev;
+free(p);
+\end{ccode}
+
+Compare with the singly linked list, where deleting a node requires walking from the head to find its predecessor --- $O(n)$ instead of $O(1)$. That comparison is the answer to ``why a doubly linked list''.
+
+\subsection{Circular doubly linked list}
+
+Both properties at once: \sq{next} of the last points to the first, and \sq{prev} of the first points to the last. A common implementation keeps a \emph{sentinel} header node, so no operation needs a \sq{NULL} special case --- the list is never empty, it just contains only the sentinel.
+
+Used in: browser history, LRU caches, and text editors, anywhere you must move both ways and splice in $O(1)$.
+
+\subsection{The four list shapes side by side}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} p{0.16\textwidth} p{0.20\textwidth} X}
+\toprule Shape & Pointers per node & Traversal & Deleting a known node\\
+\midrule
+Singly & 1 (\sq{next}) & Forward only & $O(n)$ --- find the predecessor\\
+Circular singly & 1 (\sq{next}) & Forward, wraps & $O(n)$; never \sq{NULL}\\
+Doubly & 2 (\sq{prev}, \sq{next}) & Both ways & $O(1)$ with the pointer\\
+Circular doubly & 2 & Both ways, wraps & $O(1)$, and no \sq{NULL} cases\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Trees and graphs: the vocabulary}
+
+A \textbf{tree} is a connected acyclic graph: a set of nodes where exactly one path joins any two of them. A \textbf{graph} allows cycles and disconnected parts.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X}
+\toprule Term & Meaning\\
+\midrule
+Root & The single node with no parent\\
+Parent / child & A node directly above / below another\\
+Leaf (external) & A node with no children\\
+Internal & A node with at least one child\\
+Sibling & Nodes sharing a parent\\
+Degree of a node & Number of children\\
+Degree of a tree & Maximum degree among its nodes\\
+Level & Distance from the root, root at level 0\\
+Height / depth & Longest path from the root to a leaf / from a node to the root\\
+Subtree & A node together with all its descendants\\
+Forest & A set of disjoint trees\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{pyqbox}
+\textbf{Oct 2024 Q6.} What is the criteria for a graph to become a tree? \mkmarks{3}
+\end{pyqbox}
+
+A graph is a tree if and only if it is \textbf{connected and acyclic}. Three equivalent tests, any of which earns the marks:
+\begin{enumerate}
+\item Connected, and has exactly $n - 1$ edges for $n$ vertices.
+\item Connected, and removing any edge disconnects it.
+\item Exactly one simple path between every pair of vertices.
+\end{enumerate}
+
+\textbf{Graph types:} directed (edges have direction) or undirected; weighted (edges carry a cost) or unweighted; simple (no self-loops, no parallel edges) or multigraph; complete ($n(n-1)/2$ edges undirected, $n(n-1)$ directed); connected or disconnected; cyclic or acyclic.
+
+\section{Representing a graph}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q3A(a).} Discuss the different forms of representing a graph on a computer. Write its merits and demerits. \mkmarks{5}
+
+\textbf{Oct 2024 CAE-II Q1B(a).} Differentiate the pros and cons of graph representations on a computer. \mkmarks{5}
+\end{pyqbox}
+
+Take the undirected graph with $V = \{1,2,3,4,5\}$ and edges $(1,2), (1,3), (2,3), (2,4), (3,5)$.
+
+\subsection{Adjacency matrix}
+
+An $n \times n$ table in which \sq{a[i][j]} is 1 when an edge joins $i$ and $j$, and the weight for a weighted graph. For an undirected graph the matrix is symmetric.
+
+\begin{center}\small
+\begin{tabular}{c|ccccc}
+\toprule
+ & 1 & 2 & 3 & 4 & 5\\
+\midrule
+1 & 0 & 1 & 1 & 0 & 0\\
+2 & 1 & 0 & 1 & 1 & 0\\
+3 & 1 & 1 & 0 & 0 & 1\\
+4 & 0 & 1 & 0 & 0 & 0\\
+5 & 0 & 0 & 1 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Merits:} the edge test is $O(1)$, one array index; adding or removing an edge is $O(1)$; trivial to implement; matrix operations give transitive closure and path counting directly; the triangle of an undirected matrix can be stored to halve the space.
+
+\textbf{Demerits:} $O(n^2)$ space regardless of the edge count; listing a vertex's neighbours is $O(n)$ even when it has two; adding a vertex means reallocating the matrix.
+
+\subsection{Adjacency list}
+
+An array of $n$ heads, each pointing to a linked list of that vertex's neighbours.
+
+\begin{center}\small
+\begin{tabular}{c l}
+\toprule Vertex & Neighbours\\
+\midrule
+1 & 2, 3\\
+2 & 1, 3, 4\\
+3 & 1, 2, 5\\
+4 & 2\\
+5 & 3\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Merits:} space is $O(n + e)$, proportional to what exists, which is decisive for sparse graphs; iterating a vertex's neighbours costs $O(\text{degree})$, not $O(n)$; adding a vertex is easy; it is the representation every real graph library uses.
+
+\textbf{Demerits:} the edge test is $O(\text{degree})$, because you must walk the list; a directed graph usually needs both an out-list and an in-list; pointer overhead and poorer cache behaviour; more code to write.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} p{0.30\textwidth} X}
+\toprule Basis & Adjacency matrix & Adjacency list\\
+\midrule
+Space & $O(n^2)$ & $O(n + e)$\\
+Edge test & $O(1)$ & $O(\text{degree})$\\
+List neighbours & $O(n)$ & $O(\text{degree})$\\
+Add an edge & $O(1)$ & $O(1)$ at the head\\
+Add a vertex & Reallocate the matrix & Append a head\\
+Best for & Dense graphs, frequent edge queries & Sparse graphs, traversal\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The rule to state:} choose the matrix when $e$ is close to $n^2$ (dense), the list when $e$ is close to $n$ (sparse). Two other representations exist and are worth naming: the \textbf{incidence matrix} (vertices $\times$ edges, used in circuit and network analysis) and the \textbf{edge list} (an array of pairs, used by Kruskal's algorithm).
+
+\section{Searching}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q3A(b).} Write a C program to perform binary search. \mkmarks{5}
+
+\textbf{Oct 2024 CAE-II Q1B(b).} Differentiate the pros and cons of linear and binary search. \mkmarks{5}
+
+\end{pyqbox}
+
+\subsection{Linear search}
+
+Compare the key with each element from the start until it matches or the array ends. It makes no assumption about order.
+
+\begin{ccode}
+int linearSearch(int a[], int n, int key)
+{
+    int i;
+    for (i = 0; i < n; i++)
+        if (a[i] == key) return i;   /* position, or -1 if absent */
+    return -1;
+}
+\end{ccode}
+
+\textbf{Cost:} $O(n)$ comparisons in the worst case and on average, $O(1)$ in the best case. Works on unsorted data and on linked lists, which is its real advantage.
+
+\subsection{Binary search}
+
+Requires the array to be \textbf{sorted}. Compare the key with the middle element: if it is smaller, discard the upper half; if larger, discard the lower half; repeat on the remaining half.
+
+\begin{ccode}
+int binarySearch(int a[], int n, int key)
+{
+    int low = 0, high = n - 1, mid;
+    while (low <= high) {
+        mid = (low + high) / 2;
+        if (a[mid] == key)     return mid;
+        else if (a[mid] < key) low = mid + 1;
+        else                   high = mid - 1;
+    }
+    return -1;
+}
+\end{ccode}
+
+On \sq{2 5 8 12 16 23 38 56 72 91}, searching for 56 lands on index 7 in three probes: mid = 4 (16, too small), mid = 7 (56, found).
+
+\textbf{Why it is $O(\log n)$:} each comparison halves the search space, so after $k$ comparisons at most $n/2^k$ elements remain. The search ends when $n/2^k < 1$, that is $k > \log_2 n$. For a million elements that is about twenty comparisons instead of a million --- the single most useful logarithm in the subject.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X X}
+\toprule Basis & Linear search & Binary search\\
+\midrule
+Precondition & None & Array must be sorted\\
+Worst case & $O(n)$ & $O(\log n)$\\
+Best case & $O(1)$ & $O(1)$ (middle element)\\
+Works on a linked list & Yes & No --- no $O(1)$ middle access\\
+Cost of setup & None & Sorting first, $O(n \log n)$\\
+Best for & Small or unsorted data, one-off search & Large sorted data, repeated searches\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rememberbox}
+\textbf{The trade-off worth a sentence in any answer.} Binary search is only worth its precondition when you search repeatedly: sorting costs $O(n \log n)$, so a single search on unsorted data is cheaper with linear search ($O(n)$) than with sort-then-search. Once the data is sorted and queried many times, the logarithm pays for itself immediately.
+\end{rememberbox}
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Linked structure program (10 marks).} Node definition, the two operations, then \sq{main} calling each and printing. For the circular list the \sq{do-while} traversal is the mark-winning detail; for the doubly linked list it is the four assignments of insertion.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Graph representation merits (5 marks).} Draw the same small graph in both forms, two columns of merits and demerits, then the density rule. Five marks: skip graph theory.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Searching comparison (5 marks).} The table, one line on the precondition, one on the halving derivation. If a program is asked, give the loop and one worked probe.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item Why does a linked stack have no overflow test?
+\item Why does a linked queue need a \sq{rear} pointer?
+\item What breaks if \sq{dequeue} does not reset \sq{rear} when the queue empties?
+\item What terminates a traversal of a circular list?
+\item Give two applications of a circular linked list.
+\item State the four assignments that insert a node before \sq{p} in a doubly linked list.
+\item Why is deleting a known node $O(1)$ in a doubly linked list but $O(n)$ in a singly linked list?
+\item List the three equivalent tests for a graph being a tree.
+\item Compare adjacency matrix and adjacency list on space and edge test.
+\item Which representation for a graph with 10{,}000 vertices and 20{,}000 edges? Why?
+\item State the precondition of binary search and why a linked list cannot use it.
+\item Derive the $O(\log n)$ bound for binary search.
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item It cannot be full until \sq{malloc} fails; capacity is limited only by the heap.
+\item Without it, enqueue would walk to the last node, making it $O(n)$.
+\item \sq{front} becomes \sq{NULL} but \sq{rear} still points to a freed node, so the next enqueue links into freed memory.
+\item Returning to the starting node, hence \sq{do-while}.
+\item Round-robin scheduling and a looping playlist.
+\item \sq{n->prev = p->prev; n->next = p; p->prev->next = n; p->prev = n;}
+\item The doubly linked list already knows the predecessor through \sq{prev}; the singly linked list must scan from the head.
+\item Connected and acyclic; $n-1$ edges and connected; exactly one path between every pair.
+\item Matrix $O(n^2)$ space and $O(1)$ edge test; list $O(n+e)$ space and $O(\text{degree})$ edge test.
+\item Adjacency list: $20{,}000 \ll 10^8$, so a matrix would waste gigabytes.
+\item The array must be sorted; a linked list has no $O(1)$ middle access, so halving is impossible.
+\item Each comparison halves the space: $n/2^k < 1 \Rightarrow k > \log_2 n$.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{LINKED STACK}\\
+push/pop at head, $O(1)$\\
+no overflow until malloc fails\\[5pt]
+\textbf{LINKED QUEUE}\\
+enqueue at rear with \sq{rear} pointer\\
+dequeue at front, reset \sq{rear} when empty\\[5pt]
+\textbf{CIRCULAR}\\
+\sq{last->next} is the head\\
+traverse with \sq{do-while},
+stop on return\\[5pt]
+\textbf{DOUBLY}\\
+\sq{prev} and \sq{next}\\
+delete known node $O(1)$\\[5pt]
+\textbf{TREE}\\
+connected and acyclic\\
+$n-1$ edges, one path per pair\\[5pt]
+\textbf{GRAPH}\\
+matrix: $O(n^2)$, edge test $O(1)$\\
+list: $O(n+e)$, neighbours $O(deg)$\\
+dense $\to$ matrix, sparse $\to$ list\\[5pt]
+\textbf{SEARCH}\\
+linear $O(n)$, unsorted, works on lists\\
+binary $O(\log n)$, needs sorted array\\
+sort cost $O(n \log n)$ paid once\\[5pt]
+\textbf{TRAPS}\\
+\sq{while (p != NULL)} never ends in a circle\\
+binary search needs the array, not a list\\
+matrix on a sparse graph wastes $O(n^2)$
+\end{multicols}
+
+\vfill
+\begin{center}\textit{The circular-list and binary-search programs here compile with \texttt{gcc -Wall -Wextra}; the outputs shown were produced by running them.}\end{center}
+
+\end{document}

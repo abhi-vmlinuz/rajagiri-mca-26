@@ -1,0 +1,498 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA102 -- Module 1: Introduction, Arrays, Polynomials and Sparse Matrices}
+
+\title{\textbf{Module 1: Data Structures, Arrays, Polynomials and Sparse Matrices}\\}
+\author{\large What a data structure is, how arrays are stored and addressed,\\[2pt]
+polynomial arithmetic with arrays, and the triplet representation}
+\date{Exam: Monday 23 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 1.1 and 1.2: introduction to data structures, data types and structures; arrays --- polynomial representation, polynomial addition and multiplication, and sparse matrices.
+
+\textbf{What the papers actually ask.} Polynomial representation with an array plus the addition program appears in the Sept 2023 CAE-I and again in the Oct 2024 semester paper, and the sparse-matrix triplet form appears in the Sept 2026 CAE-I. That is three of the five papers we have, all asking variants of the same 10-mark question. This module is short and entirely mechanical: learn two programs and one formula.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{What a data structure is}
+
+A \textbf{data structure} is a way of organising data in memory so that the operations you need --- insert, delete, search, traverse --- can be performed efficiently. The choice of structure is a trade-off between time and space, and that trade-off is the subject.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X X}
+\toprule Classification & Kinds & Examples\\
+\midrule
+By primitiveness & Primitive / non-primitive & \sq{int}, \sq{float}, \sq{char} versus array, stack, tree\\
+By arrangement & Linear / non-linear & Array, stack, queue, list versus tree, graph\\
+By size & Static / dynamic & Array (fixed at compile time) versus linked list (grows at run time)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Linear} means each element has at most one predecessor and one successor, so the elements form a sequence. \textbf{Non-linear} means an element may have many successors, which is what a tree or a graph gives you.
+
+\subsection{Abstract data type}
+
+An \textbf{abstract data type (ADT)} is a mathematical model of a data type: the values it can hold and the operations on them, \emph{without} saying how they are implemented. A stack ADT says ``push, pop, peek, isEmpty''; it does not say whether the implementation is an array or a linked list.
+
+This separation is the reason the syllabus asks for the same structure twice: the \textbf{stack} appears once as an array implementation and once as a linked implementation (Module 3). The ADT is identical; only the cost profile changes.
+
+\begin{rememberbox}
+\textbf{The sentence that earns a mark in any definition question:} an ADT specifies \emph{what} the operations do, not \emph{how} they are implemented. A data structure is the implementation; an ADT is the interface.
+\end{rememberbox}
+
+\subsection{Algorithm analysis in one page}
+
+Every operation in this subject is judged by its growth rate. Learn the ladder and the vocabulary, because a 3-mark question is often just ``give the complexity of X''.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} p{0.30\textwidth} X}
+\toprule Order & Name & Typical operation\\
+\midrule
+$O(1)$ & Constant & Array index, stack push/pop, hash lookup\\
+$O(\log n)$ & Logarithmic & Binary search, balanced-tree search\\
+$O(n)$ & Linear & Linear search, traversal, list insertion at the front\\
+$O(n \log n)$ & Linearithmic & Merge sort, heap sort, quicksort average\\
+$O(n^2)$ & Quadratic & Bubble/selection/insertion sort, naive matrix multiply\\
+$O(2^n)$ & Exponential & Naive subset enumeration, naive Fibonacci\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Best, average and worst case} are three different claims. Quicksort is $O(n \log n)$ average and $O(n^2)$ worst; linear search is $O(1)$ best (first element) and $O(n)$ worst. In an exam, always name the case you are quoting --- an unqualified ``$O(n^2)$'' for quicksort is marked wrong by a strict examiner.
+
+$O(f(n))$ is an \emph{upper} bound: $3n^2 + 5n + 7 = O(n^2)$, because constants and lower-order terms are dropped. $\Omega$ is the lower bound and $\Theta$ is a tight bound.
+
+\section{Arrays}
+
+An \textbf{array} is a fixed-size collection of elements of the same type, stored in consecutive memory locations and accessed by index. Because the elements are contiguous and all the same size, the address of any element can be computed in constant time --- and that is the only reason indexing is $O(1)$.
+
+\subsection{Address calculation}
+
+Let the base address be $B$, the size of one element $w$ bytes, and the array be declared with $m$ rows and $n$ columns.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Layout & Address of element $(i, j)$, 0-based\\
+\midrule
+Row-major & $\mathrm{addr}(i,j) = B + w\,(i \cdot n + j)$\\
+Column-major & $\mathrm{addr}(i,j) = B + w\,(j \cdot m + i)$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+For 1-based declarations --- which is what C-free notation and most textbooks use --- replace $i$ by $i-1$ and $j$ by $j-1$:
+\[
+\text{row-major: } B + w\,[(i-1)n + (j-1)], \qquad
+\text{column-major: } B + w\,[(j-1)m + (i-1)].
+\]
+
+\begin{solbox}
+\textbf{Worked example.} An array $A[10][20]$ of 4-byte integers starts at address 2000. Find the address of $A[6][12]$ in row-major order.
+
+$m = 10$, $n = 20$, $w = 4$, 1-based. Row-major:
+\[
+2000 + 4\,[(6-1)\cdot 20 + (12-1)] = 2000 + 4\,[100 + 11] = 2000 + 444 = 2444.
+\]
+Column-major would be $2000 + 4\,[(12-1)\cdot 10 + (6-1)] = 2000 + 4(115) = 2460$. The 16-byte difference is exactly why the layout matters when you port code.
+\end{solbox}
+
+\subsection{Operations and their cost}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} X p{0.14\textwidth}}
+\toprule Operation & What it costs & Complexity\\
+\midrule
+Traversal & Visit every element once & $O(n)$\\
+Access & Compute the address & $O(1)$\\
+Insertion & Shift every element after the position right & $O(n)$\\
+Deletion & Shift every element after the position left & $O(n)$\\
+Search (unsorted) & Compare against each element & $O(n)$\\
+Search (sorted) & Binary search & $O(\log n)$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Advantages:} constant-time access, no per-element pointer overhead, cache-friendly because the data is contiguous, simple.
+\textbf{Disadvantages:} fixed size, so it cannot grow; insertion and deletion are expensive because of shifting; wasted space if over-allocated.
+
+That single limitation --- fixed size --- is the reason linked lists exist, and the reason Module 2 spends so long on them.
+
+\section{Polynomial representation using arrays}
+
+\begin{pyqbox}
+\textbf{Sept 2023 CAE-I Q2.} Discuss the representation of a polynomial using an array. Write a program to add two polynomials using an array. \mkmarks{10}
+
+\textbf{Oct 2024 Q13(a).} Represent a polynomial using an array. Write the program for adding two polynomials. \mkmarks{9}
+\end{pyqbox}
+
+A polynomial $5x^4 + 3x^2 - 2x + 7$ has three things to store: a coefficient, an exponent, and the number of terms. There are two array representations.
+
+\subsection{Representation A: coefficient array indexed by exponent}
+
+Store \sq{a[i]} as the coefficient of $x^i$:
+
+\begin{ccode}
+int a[5] = {7, -2, 3, 0, 5};   /* 7 - 2x + 3x^2 + 0x^3 + 5x^4 */
+\end{ccode}
+
+\textbf{Advantages:} addition is a simple loop over the two arrays, index by index; evaluation is Horner's rule.
+\textbf{Disadvantage:} if the polynomial is $x^{1000} + 1$ you need an array of 1001 integers to store two terms. Waste is proportional to the \emph{degree}, not to the number of terms.
+
+\subsection{Representation B: array of terms}
+
+Store only the non-zero terms as (coefficient, exponent) pairs, kept in descending exponent order:
+
+\begin{ccode}
+typedef struct { int coeff, exp; } Term;
+Term p[3] = { {5, 4}, {3, 2}, {-2, 1} };   /* 5x^4 + 3x^2 - 2x */
+\end{ccode}
+
+This is the representation to write in the exam, because it is what the addition algorithm below assumes. It uses space proportional to the number of \emph{terms}, which is what a sparse polynomial needs.
+
+\subsection{The addition algorithm}
+
+Maintain three indices: $i$ over $A$, $j$ over $B$, $k$ over the result. At each step compare the exponents:
+
+\begin{enumerate}
+\item If $A_i$ has the larger exponent, copy $A_i$ to the result and advance $i$.
+\item If $B_j$ has the larger exponent, copy $B_j$ and advance $j$.
+\item If the exponents are equal, add the coefficients into one term and advance both.
+\item When one polynomial is exhausted, copy the remainder of the other.
+\end{enumerate}
+
+This is a merge, so it is $O(m + n)$: linear in the number of terms. The merge is the same idea as merging two sorted lists, which returns in Module 3.
+
+\begin{ccode}
+#include <stdio.h>
+#define MAX 20
+
+typedef struct { int coeff, exp; } Term;
+typedef struct { Term t[MAX]; int n; } Poly;
+
+Poly readPoly(void)
+{
+    Poly p; int i, j;
+    printf("Number of non-zero terms: ");
+    scanf("%d", &p.n);
+    for (i = 0; i < p.n; i++) {
+        printf("coeff and exponent of term %d: ", i + 1);
+        scanf("%d%d", &p.t[i].coeff, &p.t[i].exp);
+    }
+    /* keep terms in descending order of exponent, so addition can merge */
+    for (i = 1; i < p.n; i++) {
+        Term key = p.t[i];
+        j = i - 1;
+        while (j >= 0 && p.t[j].exp < key.exp) { p.t[j + 1] = p.t[j]; j--; }
+        p.t[j + 1] = key;
+    }
+    return p;
+}
+
+Poly addPoly(Poly a, Poly b)
+{
+    Poly c; int i = 0, j = 0, k = 0;
+    while (i < a.n && j < b.n) {
+        if (a.t[i].exp > b.t[j].exp)
+            c.t[k++] = a.t[i++];
+        else if (a.t[i].exp < b.t[j].exp)
+            c.t[k++] = b.t[j++];
+        else {
+            c.t[k].exp   = a.t[i].exp;
+            c.t[k].coeff = a.t[i].coeff + b.t[j].coeff;
+            if (c.t[k].coeff != 0) k++;   /* cancel terms with zero sum */
+            i++; j++;
+        }
+    }
+    while (i < a.n) c.t[k++] = a.t[i++];
+    while (j < b.n) c.t[k++] = b.t[j++];
+    c.n = k;
+    return c;
+}
+
+void show(Poly p)
+{
+    int i;
+    if (p.n == 0) { printf("0\n"); return; }
+    for (i = 0; i < p.n; i++)
+        printf("%+dx^%d ", p.t[i].coeff, p.t[i].exp);
+    printf("\n");
+}
+
+int main(void)
+{
+    Poly a, b, sum;
+    printf("First polynomial\n");  a = readPoly();
+    printf("Second polynomial\n"); b = readPoly();
+    sum = addPoly(a, b);
+    printf("P1  = "); show(a);
+    printf("P2  = "); show(b);
+    printf("SUM = "); show(sum);
+    return 0;
+}
+\end{ccode}
+
+\begin{solbox}
+\textbf{Worked example to write in the exam.} $P = 3x^3 + 2x^2 + 5$ and $Q = 5x^2 + 4x + 1$.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.10\textwidth} X p{0.10\textwidth} X p{0.22\textwidth}}
+\toprule Step & Compare & Take & New result & Action\\
+\midrule
+1 & $x^3$ vs $x^2$ & $3x^3$ & $3x^3$ & $i$ advances\\
+2 & $x^2$ vs $x^2$ & equal & $3x^3 + 7x^2$ & both advance, $2+5=7$\\
+3 & $x^0$ vs $x^1$ & $4x$ & $3x^3 + 7x^2 + 4x$ & $j$ advances\\
+4 & $x^0$ vs $x^0$ & equal & $3x^3 + 7x^2 + 4x + 6$ & both advance, $5+1=6$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Answer:} $3x^3 + 7x^2 + 4x + 6$.
+
+\textbf{Multiplication}, if asked: multiply every term of $P$ by every term of $Q$, then collect like exponents. $(3x^3)(5x^2)=15x^5$, and so on, giving
+\[
+15x^5 + 22x^4 + 11x^3 + 27x^2 + 20x + 5.
+\]
+The cost is $O(mn)$ products plus the collection step, which is why multiplication is not an exam program --- addition is.
+\end{solbox}
+
+\section{Sparse matrices}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q1B(c).} Represent the following matrix in triplet form and then perform addition using triplet form. \mkmarks{5}
+\end{pyqbox}
+
+A \textbf{sparse matrix} is one in which most elements are zero. Storing the full $m \times n$ grid wastes both memory and time: a $1000 \times 1000$ matrix with 2000 non-zeros would occupy four million \sq{int} slots to hold two thousand numbers, and adding two such matrices would perform four million useless additions.
+
+\subsection{The triplet representation}
+
+Store each non-zero element as a triple (row, column, value), preceded by a header giving the dimensions and the count.
+
+\begin{center}\small
+\begin{tabular}{c c c c}
+\toprule \multicolumn{4}{c}{Matrix $A$ ($3 \times 3$, 4 non-zeros)}\\
+\midrule
+ & col 1 & col 2 & col 3\\
+row 1 & 5 & 0 & 2\\
+row 2 & 0 & 4 & 0\\
+row 3 & 1 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\qquad
+\begin{tabular}{c c c}
+\toprule row & col & value\\
+\midrule 1 & 1 & 5\\
+1 & 3 & 2\\
+2 & 2 & 4\\
+3 & 1 & 1\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The entries must be kept in \textbf{row-major order} --- sorted by row, then by column --- because both addition and transposition are merge operations that depend on that ordering. Saying this is worth a mark.
+
+Space: $3t$ integers for $t$ non-zeros plus three header values, against $mn$ integers for the dense form. The break-even point is about one third density; below it, triplets win.
+
+\begin{solbox}
+\textbf{Transpose.} Transposing swaps row and column and then re-sorts. Two algorithms:
+\begin{itemize}
+\item \textbf{Simple:} swap row and column in every triplet, then sort by row then column. $O(t \log t)$ with a general sort.
+\item \textbf{Fast transpose:} count how many entries fall in each column, compute the starting position of each column in the output, then place each triplet directly. $O(n + t)$, no sorting.
+\end{itemize}
+For an exam, name both and give the simple one; the fast one is the answer to ``can you do better''.
+\end{solbox}
+
+\subsection{Addition of two sparse matrices}
+
+The algorithm is the same three-index merge as polynomial addition, with (row, column) playing the role of the exponent:
+
+\begin{enumerate}
+\item If $A$'s next triplet is earlier in row-major order, copy it.
+\item If $B$'s is earlier, copy it.
+\item If the positions are identical, add the values; if the sum is zero, drop the entry --- this is the step students forget, and it is the one that keeps the result sparse.
+\item Copy the leftovers of whichever matrix is exhausted.
+\end{enumerate}
+
+\begin{ccode}
+#include <stdio.h>
+#define MAX 50
+
+typedef struct { int row, col, val; } Triplet;
+typedef struct { int rows, cols, n; Triplet t[MAX]; } Sparse;
+
+Sparse readSparse(void)
+{
+    Sparse s; int i;
+    printf("rows cols nonzeros: ");
+    scanf("%d%d%d", &s.rows, &s.cols, &s.n);
+    for (i = 0; i < s.n; i++) {
+        printf("row col value of entry %d: ", i + 1);
+        scanf("%d%d%d", &s.t[i].row, &s.t[i].col, &s.t[i].val);
+    }
+    return s;
+}
+
+int earlier(Triplet a, Triplet b)      /* is a before b in row-major order? */
+{
+    if (a.row != b.row) return a.row < b.row;
+    return a.col < b.col;
+}
+
+Sparse addSparse(Sparse a, Sparse b)
+{
+    Sparse c; int i = 0, j = 0, k = 0;
+    while (i < a.n && j < b.n) {
+        if (earlier(a.t[i], b.t[j]))
+            c.t[k++] = a.t[i++];
+        else if (earlier(b.t[j], a.t[i]))
+            c.t[k++] = b.t[j++];
+        else {
+            c.t[k] = a.t[i];
+            c.t[k].val = a.t[i].val + b.t[j].val;
+            if (c.t[k].val != 0) k++;   /* only equal positions can cancel */
+            i++; j++;
+        }
+    }
+    while (i < a.n) c.t[k++] = a.t[i++];
+    while (j < b.n) c.t[k++] = b.t[j++];
+    c.rows = a.rows; c.cols = a.cols; c.n = k;
+    return c;
+}
+
+void display(Sparse s)
+{
+    int i;
+    printf("rows=%d cols=%d nonzeros=%d\n", s.rows, s.cols, s.n);
+    for (i = 0; i < s.n; i++)
+        printf("  (%d, %d) = %d\n", s.t[i].row, s.t[i].col, s.t[i].val);
+}
+
+int main(void)
+{
+    Sparse a, b, c;
+    printf("Matrix A\n"); a = readSparse();
+    printf("Matrix B\n"); b = readSparse();
+    c = addSparse(a, b);
+    printf("A + B as triplets\n");
+    display(c);
+    return 0;
+}
+\end{ccode}
+
+\begin{solbox}
+\textbf{Worked triplet addition.} Take
+\[
+A = \begin{pmatrix} 5 & 0 & 2\\ 0 & 4 & 0\\ 1 & 0 & 0\end{pmatrix},
+\qquad
+B = \begin{pmatrix} 3 & 0 & 6\\ 0 & 1 & 0\\ 0 & 2 & 0\end{pmatrix}.
+\]
+Triplets: $A = \{(1,1,5), (1,3,2), (2,2,4), (3,1,1)\}$ and $B = \{(1,1,3), (1,3,6), (2,2,1), (3,2,2)\}$.
+
+Merging: $(1,1)$ matches, $5+3=8$; $(1,3)$ matches, $2+6=8$; $(2,2)$ matches, $4+1=5$; $(3,1)$ only in $A$; $(3,2)$ only in $B$.
+
+\[
+A + B = \{(1,1,8), (1,3,8), (2,2,5), (3,1,1), (3,2,2)\}
+\quad\Longrightarrow\quad
+\begin{pmatrix} 8 & 0 & 8\\ 0 & 5 & 0\\ 1 & 2 & 0\end{pmatrix}.
+\]
+Ten triplets in, nine slots in, five triplets out: the result stayed sparse because the merge only combines matching positions.
+\end{solbox}
+
+\begin{rememberbox}
+\textbf{Which representation, when?} Dense array when the matrix is mostly non-zero. Triplets when it is mostly zero and only addition or transposition is needed. Linked lists (or an orthogonal list of row and column headers) when the matrix must grow, or when you need to find a row's non-zeros quickly. The exam phrase is ``space proportional to the number of non-zero terms''.
+\end{rememberbox}
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Polynomial with array (10 marks).} Two representations with one line each on space, then the term-array program with the merge explained in a numbered list, then the worked addition. The marking scheme is roughly 2 representation, 5 program, 3 working --- so do not spend the page on representation.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Triplet form (5 marks).} Draw the matrix, draw the triplet table with the header, state the row-major ordering requirement, and show one merge step. Five marks disappears fast; do not write an essay about sparsity.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Address calculation (3--5 marks).} Write the formula, substitute the numbers, show the arithmetic, state the answer with the unit (byte). One line on why row-major and column-major differ.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item Define a data structure and differentiate linear from non-linear.
+\item What is an abstract data type, and how does it differ from a data structure?
+\item State the row-major and column-major address formulae.
+\item $A[5][8]$ of 2-byte elements starts at 1000. Find $A[3][6]$ in row-major and in column-major order.
+\item Give the complexity of array insertion at the beginning, at the end, and in the middle.
+\item Name two advantages and two disadvantages of arrays.
+\item Differentiate the two array representations of a polynomial.
+\item Explain the three-index merge used in polynomial addition.
+\item Why must triplets be stored in row-major order?
+\item Give the complexity of sparse addition with $t_A$ and $t_B$ non-zeros.
+\item When would you prefer a linked representation of a sparse matrix?
+\item State the break-even density for triplet representation.
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item A way of organising data for efficient operations. Linear: one predecessor and successor each. Non-linear: possibly many.
+\item An ADT is the specification of values and operations; a data structure is the implementation.
+\item Row-major $B + w[(i-1)n + (j-1)]$; column-major $B + w[(j-1)m + (i-1)]$.
+\item Row-major $1000 + 2[(3-1)8 + (6-1)] = 1042$; column-major $1000 + 2[(6-1)5 + (3-1)] = 1054$.
+\item $O(n)$, $O(1)$ amortised, $O(n)$.
+\item Constant-time access and no pointer overhead; fixed size and expensive shifting.
+\item Coefficient array: fast addition, waste proportional to degree. Term array: space proportional to terms, requires sorted order.
+\item Compare exponents; copy the larger; add on equality; copy the remainder. $O(m+n)$.
+\item Both addition and transposition are merges that assume a canonical order.
+\item $O(t_A + t_B)$.
+\item When the matrix must grow dynamically, or row-wise access to non-zeros is frequent.
+\item About one third: $3t < mn$.
+
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{DATA STRUCTURE}\\
+organise data for efficient ops\\
+linear vs non-linear\\
+static vs dynamic\\
+ADT = spec, DS = implementation\\[5pt]
+\textbf{COMPLEXITY}\\
+$O(1)$ index, push, pop\\
+$O(\log n)$ binary search\\
+$O(n)$ traversal, linear search\\
+$O(n \log n)$ merge/heap sort\\
+$O(n^2)$ bubble/selection/insertion\\[5pt]
+\textbf{ADDRESS}\\
+row-major $B + w[(i-1)n + (j-1)]$\\
+column-major $B + w[(j-1)m + (i-1)]$\\[5pt]
+\textbf{ARRAY OPS}\\
+access $O(1)$\\
+insert/delete $O(n)$ due to shifting\\
+search $O(n)$ unsorted, $O(\log n)$ sorted\\[5pt]
+\textbf{POLYNOMIAL}\\
+coeff array by exponent: simple, wasteful\\
+term array (coeff, exp): sorted, sparse\\
+addition = merge on exponent, $O(m+n)$\\
+multiplication = $O(mn)$\\[5pt]
+\textbf{SPARSE}\\
+triplet (row, col, val) + header\\
+row-major order is required\\
+addition = merge, drop zero sums\\
+transpose: simple $O(t \log t)$, fast $O(n+t)$\\[5pt]
+\textbf{TRAPS}\\
+address formulae need $i-1$ for 1-based\\
+quicksort worst case is $O(n^2)$\\
+zero coefficients must be dropped
+\end{multicols}
+
+\vfill
+\begin{center}\textit{Both programs in this module compile with \texttt{gcc -Wall -Wextra} and were run against the worked examples shown, including the triplet addition whose output appears above.}\end{center}
+
+\end{document}

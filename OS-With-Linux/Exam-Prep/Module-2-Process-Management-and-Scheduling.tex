@@ -1,0 +1,429 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA105 -- Module 2: Process Management and Scheduling}
+
+\title{\textbf{Module 2: Process Management and Scheduling}\\}
+\author{\large Process concept, PCB, states, context switching, schedulers,\\CPU scheduling algorithms, IPC, and process-related Linux commands}
+\date{Exam: Friday 20 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 2.1 to 2.4: process management and concurrency management (process attributes, PCB, process states, context switching, CPU-bound and I/O-bound processes, long/short/medium-term schedulers), CPU scheduling algorithms (FCFS, SJF, SRT, RR, priority, MLQ, MLFQ), inter-process communication (message passing, shared memory, pipe, message queue), and process-related commands (\texttt{fork}, \texttt{exec}, \texttt{ps}, \texttt{kill}, \texttt{nice}, foreground and background processes).
+
+This module carries CO2 and CO3 and is the most heavily examined part of the paper. Every one of the six OS papers has a Module 2 question, and the scheduling numericals recur with almost the same structure each year.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{The process concept}
+
+A \textbf{process} is a program in execution. It is an active entity with its own program counter, stack, and data, whereas a \textbf{program} is a passive file on disk.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Aspect & Process\\\midrule
+State & Active: has its own PCB, stack, registers and program counter\\
+Lifetime & From creation to termination\\
+Resource use & Owns memory, files, CPU time, and other system resources\\
+Concurrency & Several processes may execute simultaneously on a multi-core or time-shared system\\
+\end{tabularx}
+\end{center}
+
+\subsection{Program versus process}
+One program may have many processes (two users running the same editor). Conversely, one process may execute many programs sequentially (a shell runs one command after another).
+
+\subsection{CPU-bound versus I/O-bound processes}
+\begin{itemize}
+\item \textbf{CPU-bound}: spends most of its time in the running state doing computation. Its burst time is dominated by CPU cycles. These processes benefit from \emph{preemptive} scheduling with a short quantum, because they do not need to wait for I/O.
+\item \textbf{I/O-bound}: spends most of its time in the waiting state. It computes in short bursts then waits. These benefit from \emph{non-preemptive} or long-quantum scheduling, and they cause context-switch overhead when preempted.
+\end{itemize}
+
+\begin{rememberbox}
+The classic exam example: a text editor is I/O-bound (waits for keystrokes); a video encoder is CPU-bound. A batch compiler is CPU-bound; a database server is I/O-bound.
+\end{rememberbox}
+
+\section{Process attributes and the PCB}
+
+The \textbf{Process Control Block} is the data structure the kernel keeps for every process. It is the process's identity in the kernel.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} X}
+\toprule PCB field & Contents\\\midrule
+Process identifier & Unique PID\\
+Process state & New, Ready, Running, Waiting, Terminated\\
+Program counter & Address of the next instruction to execute\\
+CPU registers & General, status and other registers, saved for context switching\\
+CPU-scheduling information & Queue pointers, scheduling priority, accounting data\\
+Memory-management information & Page-table base, memory limits, memory-map\\
+Accounting information & User time, kernel time, child resource usage\\
+I/O status information & List of open I/O requests, devices assigned\\
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Exam Focus.} The PCB is asked as "define a process and explain the significance of the PCB" (Sept 2026 CAE-1 Q3A). The answer is: the PCB is the in-kernel data structure holding all the information the OS needs to manage the process; it is created at process creation, updated on every state change and context switch, and destroyed at termination. The significance is that it makes a process \emph{reproducible} \textendash{} the OS can suspend a process and later resume it exactly because everything it needs is saved in the PCB.
+\end{exambox}
+
+\section{Process states}
+
+The five-state model: \textbf{New}, \textbf{Ready}, \textbf{Running}, \textbf{Waiting (Blocked)} and \textbf{Terminated}.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} X}
+\toprule State & Meaning\\\midrule
+New & The process is being created; the PCB is being initialised\\
+Ready & The process has all resources except the CPU; it is in the ready queue\\
+Running & The process is currently executing on the CPU\\
+Waiting / Blocked & The process cannot continue because it is waiting for some event (I/O completion, a signal, a resource)\\
+Terminated & The process has finished; its PCB and resources are reclaimed\\
+\end{tabularx}
+\end{center}
+
+\subsection{Transitions}
+\begin{itemize}
+\item \textbf{New $\to$ Ready}: admitted; placed in the ready queue.
+\item \textbf{Ready $\to$ Running}: the dispatcher dispatches the process.
+\item \textbf{Running $\to$ Ready}: preempted by a higher-priority process or by a time-slice expiry.
+\item \textbf{Running $\to$ Waiting}: the process requests I/O or an event and blocks.
+\item \textbf{Waiting $\to$ Ready}: the awaited event completes; the process is woken and requeued.
+\item \textbf{Running $\to$ Terminated}: the process exits or is killed.
+\end{itemize}
+
+\begin{dangerbox}
+A process cannot go directly from Waiting to Running, and it cannot go from Ready to Waiting. The only path into Running is from Ready, and the only path out of Running to Waiting requires the process to give up the CPU. Examiners look for exactly this.
+\end{dangerbox}
+
+\section{Context switching}
+
+\textbf{Context switching} is the process of saving the state of the running process into its PCB and restoring the state of another process from its PCB.
+
+\begin{enumerate}
+\item \textbf{Save the context of the current process}: into its PCB (program counter, CPU registers, memory-management and I/O state).
+\item \textbf{Load the context of the next process}: from its PCB, into the CPU registers.
+\item \textbf{Change the process state}: the outgoing process becomes Ready or Waiting; the incoming process becomes Running.
+\end{enumerate}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Context switch occurs when & Consequence\\\midrule
+A higher-priority process becomes ready & Preemption\\
+The time slice expires & Preemption\\
+A process blocks on I/O or an event & Voluntary switch\\
+A process terminates & Voluntary switch\\
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Cost.} A context switch has a direct cost (saving and restoring the CPU state, roughly 1--10 microseconds) and a \emph{indirect cost} (the cache and TLB working set of the new process are cold, so the process runs slower for a while). The direct cost is usually described as being proportional to the time to execute a few instructions, plus the cost of cache pollution.
+\end{exambox}
+
+\section{Process scheduling and the three schedulers}
+
+\subsection{Scheduling queues}
+\begin{itemize}
+\item \textbf{Job queue}: processes admitted by the long-term scheduler.
+\item \textbf{Ready queue}: processes in the Ready state, waiting for the CPU.
+\item \textbf{Device queues}: processes waiting for I/O completion.
+\end{itemize}
+
+\subsection{Long-term (job) scheduler}
+Selects which jobs from the job queue enter the ready queue, and how many. It runs infrequently (seconds to minutes) and controls the \textbf{degree of multiprogramming}. Its concern is throughput and a balanced mix of CPU-bound and I/O-bound processes.
+
+\subsection{Short-term (CPU) scheduler}
+Selects the next process to run on the CPU. It runs very frequently (milliseconds to microseconds) and must be extremely fast, because every I/O completion and every interrupt invokes it. It is also called the \textbf{CPU scheduler}.
+
+\subsection{Medium-term scheduler}
+Temporarily removes a process from memory and swaps it to disk to relieve memory pressure, then brings it back later. It reduces the degree of multiprogramming and handles \textbf{swapping}.
+
+\begin{exambox}
+\textbf{Exam Focus.} "Illustrate different types of schedulers with a neat diagram" appears as a 10-mark question (Sept 2026 CAE-1 Q4A). Draw the flow: job queue $\to$ long-term scheduler $\to$ ready queue $\to$ short-term scheduler $\to$ running, with device queues and the medium-term scheduler swapping processes out and back. Label each scheduler with its frequency, its time slice, and what it controls.
+\end{exambox}
+
+\section{CPU scheduling criteria}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X}
+\toprule Criterion & Meaning\\\midrule
+CPU utilisation & Keep the CPU busy; ideally 100\%\\
+Throughput & Processes completed per unit time; maximise it\\
+Turnaround time & Completion time minus arrival time; minimise it\\
+Waiting time & Time spent in the ready queue; minimise it\\
+Response time & Time from request to first response; minimise it\\
+Fairness & Give all processes comparable service\\
+\end{tabularx}
+\end{center}
+
+\begin{dangerbox}
+Turnaround time, waiting time and response time are all \emph{lower is better}; CPU utilisation and throughput are \emph{higher is better}. Do not mix them up.
+\end{dangerbox}
+
+\section{CPU scheduling algorithms}
+
+\subsection{First-Come First-Served (FCFS)}
+The ready queue is a FIFO queue; the process at the front runs to completion. \textbf{Simple, no overhead, and good for long CPU-bound bursts}, but suffers the \textbf{convoy effect}: a long CPU-bound process at the front delays every short I/O-bound process behind it.
+
+\begin{exambox}
+\textbf{Worked.} P1 (arrival 0, burst 2), P2 (0, 1), P3 (2, 3), P4 (3, 5), P5 (4, 4).
+
+Gantt: \texttt{P2 | P1 | P3 | P4 | P5} with 0--1, 2--4, 4--7, 7--12, 12--16.
+
+\begin{center}\small
+\begin{tabular}{lrrrrr}
+\toprule Process & P1 & P2 & P3 & P4 & P5\\\midrule
+Arrival & 2 & 0 & 2 & 3 & 4\\
+Burst & 2 & 1 & 3 & 5 & 4\\
+CT & 4 & 1 & 7 & 12 & 16\\
+TAT & 2 & 1 & 5 & 9 & 12\\
+WT & 0 & 0 & 2 & 4 & 8\\\bottomrule
+\end{tabular}
+\end{center}
+Average waiting time $=\frac{0+0+2+4+8}{5}=\mathbf{2.8}$; average turnaround $=\frac{2+1+5+9+12}{5}=\mathbf{5.8}$.
+\end{exambox}
+
+\subsection{Shortest Job First (SJF)}
+Select the process with the \textbf{shortest burst time} among those ready. Two variants: non-preemptive (SJF) and preemptive (Shortest Remaining Time First, SRTF).
+
+\begin{exambox}
+\textbf{Worked, SJF non-preemptive.} Same five processes as above.
+
+Gantt: \texttt{P2 | P1 | P3 | P5 | P4} with 0--1, 2--4, 4--7, 7--11, 11--16.
+
+\begin{center}\small
+\begin{tabular}{lrrrrr}
+\toprule Process & P1 & P2 & P3 & P4 & P5\\\midrule
+CT & 4 & 1 & 7 & 16 & 11\\
+TAT & 2 & 1 & 5 & 13 & 7\\
+WT & 0 & 0 & 2 & 8 & 3\\\bottomrule
+\end{tabular}
+\end{center}
+Average waiting time $=\frac{0+0+2+8+3}{5}=\mathbf{2.6}$; average turnaround $=\frac{2+1+5+13+7}{5}=\mathbf{5.6}$.
+
+SJF is \textbf{optimal for average waiting time} when burst times are known, but it needs a priori knowledge of burst times, can starve long processes, and has high response time for short processes behind long ones.
+\end{exambox}
+
+\subsection{Round Robin (RR)}
+Each process gets a fixed time quantum; on expiry it is preempted and appended to the tail of the ready queue.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Aspect & Effect\\\midrule
+Small quantum & Too many context switches; poor throughput\\
+Large quantum & Approaches FCFS; long processes finish quickly but response suffers\\
+Response time & Bounded by roughly (number of ready processes) $\times$ quantum\\
+Fairness & Every process gets regular service\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-1 Q4B.} Four processes with arrival times and burst times (ms): P1 (0, 8), P2 (1, 5), P3 (3, 9), P4 (5, 2). Time quantum is 4 ms. Schedule with RR and compute the average waiting time and average turnaround time.
+\end{pyqbox}
+
+\begin{solbox}
+Gantt chart with quantum 4:
+\[
+0\ \boxed{P1}\ 4\ \boxed{P2}\ 8\ \boxed{P3}\ 12\ \boxed{P1}\ 16\ \boxed{P4}\ 18\ \boxed{P2}\ 19\ \boxed{P3}\ 23\ \boxed{P3}\ 24
+\]
+
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule Process & P1 & P2 & P3 & P4\\\midrule
+Arrival & 0 & 1 & 3 & 5\\
+Burst & 8 & 5 & 9 & 2\\
+CT & 16 & 19 & 24 & 18\\
+TAT & 16 & 18 & 21 & 13\\
+WT & 8 & 13 & 12 & 11\\\bottomrule
+\end{tabular}
+\end{center}
+
+Average waiting time $=\frac{8+13+12+11}{4}=\mathbf{11}$; average turnaround $=\frac{16+18+21+13}{4}=\mathbf{17}$.
+\end{solbox}
+
+\subsection{Priority scheduling}
+Each process is given a priority; the highest-priority ready process runs. Priorities may be static (fixed at creation) or dynamic (recomputed as ageing occurs).
+
+\begin{dangerbox}
+\textbf{Priority inversion:} a low-priority process can be blocked indefinitely by a high-priority process that is itself waiting for a resource held by the low-priority process. The classic fix is the \textbf{priority inheritance} protocol, where a process inherits the priority of the highest-priority process waiting for the resource it holds.
+\end{dangerbox}
+
+\subsection{Multilevel Queue Scheduling}
+Processes are permanently partitioned into separate queues, each with its own scheduling algorithm: e.g.\ an interactive queue with RR at a short quantum, and a batch queue with FCFS. Simple and efficient, but \textbf{possible starvation}: an interactive process can monopolise the CPU, so a fraction of CPU time is reserved for lower queues.
+
+\subsection{Multilevel Feedback Queue (MLFQ)}
+Processes move \textbf{down} through queues when they use too much CPU time and \textbf{up} when they wait or use little. It handles both short interactive jobs and long CPU-bound jobs without knowing burst times in advance.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} X}
+\toprule Rule & Typical setting\\\midrule
+Number of queues & A few (e.g.\ 4--8)\\
+Quantum per queue & Short at the top, longer lower down\\
+Promotion & A process that has used little CPU time moves up\\
+Demotion & A process that has used a full quantum moves down\\
+Priorities & Higher queues get shorter quanta and run more often\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{pyqbox}
+\textbf{Oct 2025 Q2(a)(i).} Explain the working of Multi Level Queue and Multi Level Feedback Queue scheduling.
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{MLQ (Multilevel Queue).} Processes are permanently assigned to separate queues at creation, each with its own scheduling algorithm and parameters. A typical system has a foreground interactive queue (RR, quantum 8 ms) and a background batch queue (FCFS). Advantages: simple, low overhead, no process moves between queues. Disadvantages: inflexible, since a process cannot be promoted if it belongs to the wrong queue; starvation is possible, so a reserved CPU percentage is often given to lower queues.
+
+\textbf{MLFQ (Multilevel Feedback Queue).} There is one set of queues with different quanta, and processes \emph{move} between them according to their behaviour.
+\begin{enumerate}
+\item A new process enters the highest-priority queue with the shortest quantum.
+\item If it finishes within its quantum it is promoted to a higher-priority queue.
+\item If it uses its entire quantum it is demoted to a lower-priority queue with a longer quantum.
+\item A process that has been waiting long enough is promoted to prevent starvation.
+\end{enumerate}
+This lets short interactive jobs finish quickly in the top queues while long CPU-bound jobs drift down to where they get long quanta. The parameters that must be chosen are the number of queues, the quantum at each level, and the promotion and demotion rules.
+\end{solbox}
+
+\section{Inter-process communication}
+
+IPC is how independent processes exchange data and synchronise. Two broad families:
+
+\subsection{Message passing}
+A process sends a message to another; the kernel delivers it. Types: \textbf{direct} (named processes) and \textbf{indirect} (via a mailbox or port). Synchronous (send blocks until received) or asynchronous (send returns immediately). Copies may be made by the kernel (safer, slower) or shared by reference (faster).
+
+\subsection{Shared memory}
+Processes map the same physical memory region into their address spaces and exchange data by writing to it. This is the \textbf{fastest} IPC method because the data is not copied, but it requires the processes to synchronise themselves, usually with semaphores.
+
+\subsection{Pipe}
+A FIFO kernel buffer connecting two processes. Unidirectional. \texttt{pipe()} creates a pair of file descriptors; the read end blocks when the pipe is empty and the write end blocks when it is full. \texttt{cmd | cmd} in the shell is a pipe.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X X}
+\toprule Method & Speed & Synchronisation needed\\\midrule
+Message passing & Slower (copy through the kernel) & Built in by the kernel\\
+Shared memory & Fastest (no copy) & Yes, the user must do it\\
+Pipe & Moderate & Built in by blocking reads/writes\\
+Message queue & Moderate; queue of messages & Built in\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Exam Focus.} "Illustrate inter-process communication using shared memory and message passing" (Aug 2025 CAE-1 Q4B) wants a diagram for each. For shared memory: show two processes mapped onto the same shared segment with a semaphore guarding the buffer. For message passing: show P1 $\to$ kernel message queue $\to$ P2, with send and receive primitives.
+\end{exambox}
+
+\section{Process-related Linux commands}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} p{0.24\textwidth} X}
+\toprule Command & Full form & Use\\\midrule
+\texttt{fork()} & fork system call & Creates a child process; returns 0 to the child and the child PID to the parent\\
+\texttt{exec} & execute & Replaces the current process image with a new program\\
+\texttt{ps} & process status & Lists running processes; \texttt{-ef} for all, \texttt{aux} for detailed\\
+\texttt{top} & top & Live, continuously updated view of processes and CPU usage\\
+\texttt{kill} & & Sends a signal to a process; \texttt{kill -9} is SIGKILL and cannot be caught\\
+\texttt{nice} & & Starts a process with a changed scheduling priority (a higher nice value means lower priority)\\
+\texttt{wait} & & Parent waits for a child to terminate\\
+\texttt{killall}, \texttt{pkill} & & Kill processes by name or by pattern\\
+\texttt{top}/\texttt{htop} & & Interactive process management\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Background and foreground processes}
+\begin{itemize}
+\item \textbf{Foreground}: the process attached to the terminal; it receives keyboard input and the shell waits for it. A trailing \texttt{\&} in the shell makes a job \textbf{background}.
+\item \textbf{Background}: runs without terminal control; the shell returns the prompt immediately. Use \texttt{fg} to bring it to the foreground and \texttt{bg} to resume a suspended job in the background.
+\item \texttt{\&} at the end of a command runs it in the background; \texttt{nohup} makes it survive terminal closure; \texttt{ctrl+z} suspends a foreground job, and \texttt{jobs}, \texttt{fg} and \texttt{bg} manage the job list.
+\end{itemize}
+
+\begin{exambox}
+\textbf{Exam Focus.} Oct 2025 Q2(b)(ii) asks for the role of \texttt{exec()} in process management. Answer: \texttt{exec()} replaces the calling process's \emph{image} (code, data and stack) with that of a new program, but keeps the same PID and process identity, the open file descriptors, and the process's credentials. It is therefore always used after \texttt{fork()}: the fork creates a duplicate of the parent, and the exec turns one of the duplicates into the desired program, leaving the other as the parent.
+\end{exambox}
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Scheduling numerical (9 marks).} Write the processes in a table with arrival and burst. Draw the Gantt chart with the timeline marked. Produce a table of CT, TAT and WT per process. State the averages. Show the Gantt chart \emph{before} the table; it carries most of the marks.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Algorithm explanation (9 marks).} Define the rule in one sentence, give the selection criterion, describe the advantages and disadvantages, state the complexity, and give one scheduling diagram.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Process state diagram (9 marks).} Draw the five states as boxes with labelled arrows. For each arrow state the event that causes it. Then list one example of a transition for each arrow.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{IPC comparison (9 marks).} Use a table with mechanism, how data moves, speed, whether synchronisation is required, and directionality. Add a diagram for the two mechanisms the question names.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item What is a process? How does it differ from a program?
+\item Differentiate between CPU-bound and I/O-bound processes, with an example of each.
+\item State the important fields of a PCB.
+\item Draw the process state diagram and list the transitions.
+\item What is a context switch? What triggers one, and what is its cost?
+\item Compare the long-term, short-term and medium-term schedulers on frequency, time slice and purpose.
+\item Define the convoy effect and name the algorithm that suffers from it.
+\item Explain Round Robin scheduling and state the effect of choosing too small or too large a quantum.
+\item What is priority inversion, and how is it fixed?
+\item Differentiate between multilevel queue and multilevel feedback queue scheduling.
+\item Compare message passing, shared memory, pipe and message queue as IPC mechanisms.
+\item What does \texttt{fork()} return in the parent and the child? What does \texttt{exec()} change?
+\item How do you run a process in the background and bring it back to the foreground?
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item A process is a program in execution, an active entity with its own PCB, stack and program counter. A program is a passive file on disk; one program can have many processes.
+\item CPU-bound processes spend most of their time computing (video encoder, batch compiler). I/O-bound processes spend most of their time waiting (text editor, database server).
+\item PID, process state, program counter, CPU registers, CPU-scheduling information, memory-management information, accounting information and I/O status information.
+\item New $\to$ Ready $\to$ Running $\to$ Terminated, with Running $\to$ Ready on preemption, Running $\to$ Waiting on I/O or event wait, and Waiting $\to$ Ready on event completion.
+\item Saving the running process's state into its PCB and restoring another process's state from its PCB. Triggered by preemption, time-slice expiry, blocking on I/O, or termination. The direct cost is saving and restoring the CPU state; the indirect cost is cache and TLB pollution for the incoming process.
+\item Long-term: infrequent, selects jobs from the job queue, controls the degree of multiprogramming. Short-term: very frequent, selects the next process for the CPU. Medium-term: swaps processes out and back to control memory pressure.
+\item The convoy effect: with FCFS, a long CPU-bound process at the head of the queue delays every short process behind it. FCFS suffers from it; SJF and RR do not.
+\item RR gives each ready process a fixed time quantum and preempts it on expiry, appending it to the tail of the ready queue. Too small a quantum causes excessive context switches and poor throughput; too large a quantum degenerates to FCFS.
+\item A high-priority process is blocked by a low-priority process holding a resource it needs. Fixed by priority inheritance, where the holder inherits the waiter's priority, or by priority ceiling.
+\item MLQ permanently assigns processes to separate queues, each with its own algorithm. MLFQ lets processes move between queues according to their CPU usage, promoting short jobs and demoting long ones.
+\item Message passing: the kernel copies messages between processes; slow but synchronised. Shared memory: processes map the same memory, so it is fastest but needs user-level synchronisation. Pipe: a unidirectional kernel FIFO, synchronised by blocking. Message queue: a kernel queue of messages.
+\item \texttt{fork()} returns 0 in the child and the child's PID in the parent. \texttt{exec()} replaces the process image (code, data, stack) but keeps the PID and open file descriptors.
+\item Append \texttt{\&} to run it in the background, or use \texttt{nohup}. Use \texttt{fg} to bring a background or suspended job to the foreground and \texttt{bg} to resume one in the background. \texttt{ctrl+z} suspends.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{STATES}\\
+New, Ready, Running, Waiting, Terminated\\
+Ready $\to$ Running only via dispatcher\\
+Running $\to$ Waiting (blocks on I/O)\\
+Waiting $\to$ Ready (event done)\\[4pt]
+\textbf{SCHEDULERS}\\
+Long-term: job queue, rare\\
+Short-term: ready queue, very fast\\
+Medium-term: swap, memory pressure\\[4pt]
+\textbf{ALGORITHMS}\\
+FCFS: FIFO, convoy effect\\
+SJF: shortest burst, optimal WT, needs burst knowledge\\
+SRT: preemptive SJF\\
+RR: quantum, fair, bounded response\\
+Priority: starvation, priority inversion\\
+MLQ: fixed queues; MLFQ: moves\\[4pt]
+\textbf{CALCULATIONS}\\
+TAT = CT $-$ AT\\
+WT = TAT $-$ BT\\
+Average = sum / n\\[4pt]
+\textbf{IPC}\\
+Message passing: slow, sync built in\\
+Shared memory: fastest, sync manual\\
+Pipe: FIFO, unidirectional\\[4pt]
+\textbf{LINUX}\\
+\texttt{fork}: 0 in child, PID in parent\\
+\texttt{exec}: new image, same PID\\
+\texttt{\&}: background; \texttt{fg}/\texttt{bg}
+\end{multicols}
+
+\vfill
+\begin{center}\textit{For any scheduling question, draw the Gantt chart first. It is the part the examiner checks, and it is where the marks are.}\end{center}
+
+\end{document}

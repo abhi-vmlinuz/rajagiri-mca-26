@@ -1,0 +1,325 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA105 -- Exam Overview and PYQ Analysis}
+
+\title{\textbf{Operating Systems with Linux as a Case Study}\\}
+\author{\large MCA105 Exam Preparation -- Overview, Past-Paper Analysis and Study Plan}
+\date{Exam: Friday 20 November 2026, 9:30 a.m. to 12:30 p.m.}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{How to use this set.} Five module PDFs plus this overview sit in \texttt{OS-With-Linux/Exam-Prep/}. Print the module you are revising, work the self-test at the end of each one, then use Section 6 here for the six-day plan and Section 7 as your single-page formula sheet on exam day. Every numerical answer in this set was computed and checked programmatically.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{What the exam looks like}
+
+The timetable dated 26-10-2026 places \textbf{MCA105 Operating Systems with Linux as a Case Study} on \textbf{Friday 20-11-2026, 9:30 a.m.\ to 12:30 p.m.} (3 hours).
+
+\subsection{The six papers we have}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} p{0.14\textwidth} X}
+\toprule Paper & Marks & Structure\\\midrule
+\textbf{Sept 2026 CAE-1} & 60 & Sections A, B, C, each question 10 marks, 2 hours\\
+\textbf{Oct 2026 CAE-2} & 30 & Sections A, B, C, each question 10 marks, 1 hour\\
+Oct 2025 full paper & 75 & Section A: 5 questions $\times$ 15 marks, answer ALL\\
+Nov 2024 full paper & 75 & Section A: 12 $\times$ 3, answer any TEN; Section B: 5 $\times$ 9, answer ALL\\
+Aug 2025 CAE-1 & 40 & Sections A and B, each question 10 marks\\
+Sept 2024 CAE-1 & 16 & Sections A and B, each question 4 marks\\
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{The two most important papers are the ones you just sat.} The Sept 2026 CAE-1 and Oct 2026 CAE-2 are from your own batch and cover CO1--CO3 (CAE-1) and CO4--CO5 (CAE-2). Their question patterns are the best available predictor of the 20 November paper. Read those two sections of this overview first.
+\end{exambox}
+
+\subsection{How the marks split across modules}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.12\textwidth} X}
+\toprule Module & Content and paper file\\
+\midrule
+1 & OS fundamentals, evolution, types, structures, Linux basics \\
+  & \texttt{Module-1-OS-Fundamentals-and-Linux.pdf}\\
+2 & Processes, PCB, states, context switching, scheduling, IPC \\
+  & \texttt{Module-2-Process-Management-and-Scheduling.pdf}\\
+3 & Semaphores, classical IPC problems, deadlocks, shell scripting \\
+  & \texttt{Module-3-Concurrency-Deadlocks-and-Shell-Scripting.pdf}\\
+4 & Address spaces, partitioning, paging, virtual memory, replacement \\
+  & \texttt{Module-4-Memory-Management.pdf}\\
+5 & File systems, allocation, directories, protection, disk, RAID, users \\
+  & \texttt{Module-5-File-Systems-and-Disk-Management.pdf}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Past-paper frequency analysis}
+
+Every question in all six papers was classified by module and by type. The results:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} c X}
+\toprule Topic & Papers hit & What to expect\\\midrule
+Disk scheduling algorithms & 5 of 6 & The single most repeated numerical topic. FCFS, SSTF, SCAN, C-SCAN, LOOK, C-LOOK all appear, with head movement totals required. Practise all six.\\
+CPU scheduling algorithms & 5 of 6 & FCFS, SJF, RR, priority, MLQ, MLFQ. Gantt chart plus average waiting and turnaround time is the standard shape.\\
+Page replacement algorithms & 4 of 6 & FIFO, LRU, OPR. A reference string with a given number of frames, asking for faults, hit ratio and miss ratio.\\
+Memory partitioning strategies & 4 of 6 & First fit, next fit, best fit, worst fit against a given list of partitions and processes.\\
+Deadlocks and Banker's algorithm & 4 of 6 & Four necessary conditions, the RAG, and the Banker's algorithm with Need, Work and safe sequence.\\
+Linux commands & 4 of 6 & File and directory commands, process commands, memory commands, user and group administration.\\
+OS structures and services & 4 of 6 & Monolithic versus layered versus microkernel, OS services, system calls.\\
+Process states and PCB & 4 of 6 & The five-state diagram and the PCB fields; usually with context switching.\\
+Synchronization and semaphores & 3 of 6 & Mutex versus semaphore, producer-consumer, dining philosophers, Peterson's.\\
+File allocation and protection & 3 of 6 & Contiguous, linked, indexed; access matrix, ACL, revocation.\\
+Virtual memory and paging & 3 of 6 & Address translation, page faults, TLB, demand paging, thrashing.\\
+IPC mechanisms & 3 of 6 & Message passing, shared memory, pipes, message queues.\\
+Shell scripting and filters & 3 of 6 & Shell variables, redirection, grep, sed, awk, cut, paste.\\
+OS types and evolution & 3 of 6 & Batch, multiprogramming, time sharing, real time, distributed; evolution chain.\\
+Paging hardware and TLB & 2 of 6 & Implementation of paging with hardware support.\\
+RAID & 2 of 6 & Levels 0, 1, 5 and 6.\\
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{The pattern to notice.} Questions cluster into three kinds. \emph{Definition and comparison} questions (3 marks) are cheap but numerous: types of OS, mutex versus semaphore, file access methods, deadlock versus starvation. \emph{Numerical} questions (9 marks) carry the most marks and are fully deterministic: scheduling, paging, disk, allocation. \emph{Diagram} questions (9 marks) need a labelled figure: the process state diagram, the OS structures, the Linux layers, the RAG, linked allocation, a Gantt chart. Prepare the diagrams before you sit.
+\end{exambox}
+
+\section{Recurring problems, by module}
+
+These exact problems recur across years, in near-identical form.
+
+\subsection{Module 1}
+\begin{itemize}
+\item \textbf{Microkernel versus monolithic.} Advantages and disadvantages. (Oct 2025)
+\item \textbf{Linux architecture and layers.} Draw and describe. (Sept 2026 CAE-1)
+\item \textbf{Linux distributions.} Define and name two. (Oct 2025)
+\item \textbf{Real-time versus time-sharing.} Tabulate the differences. (Sept 2026 CAE-1, Aug 2025)
+\item \textbf{Basic commands.} \texttt{cat}, \texttt{touch}, \texttt{mv}, \texttt{echo}. (Sept 2026 CAE-1)
+\item \textbf{\texttt{/bin} and \texttt{/dev}.} Explain the directories. (Aug 2025)
+\item \textbf{\texttt{tar} and \texttt{zip}.} Compare with examples. (Nov 2024)
+\item \textbf{File sharing.} Explain. (Nov 2024)
+\item \textbf{\texttt{/etc/shadow}.} Explain the contents in detail. (Nov 2024)
+\item \textbf{Dynamic linking and shared libraries.} Short notes. (Nov 2024)
+\end{itemize}
+
+\subsection{Module 2}
+\begin{itemize}
+\item \textbf{Schedulers with a diagram.} Long, medium and short term. (Sept 2026 CAE-1, Nov 2024)
+\item \textbf{SJF with five processes.} P1 (3,1), P2 (1,4), P3 (4,2), P4 (0,6), P5 (2,3). Average waiting $4.8$, average turnaround $8.0$. (Sept 2026 CAE-1)
+\item \textbf{RR with quantum 4.} P1 (0,8), P2 (1,5), P3 (3,9), P4 (5,2). Average waiting $11$, average turnaround $17$. (Sept 2026 CAE-1)
+\item \textbf{FCFS and SJF comparison.} Five processes with arrival and burst times. (Aug 2025)
+\item \textbf{MLQ and MLFQ.} Explain both. (Oct 2025)
+\item \textbf{Process states and transitions.} Diagram. (Nov 2024, Aug 2025)
+\item \textbf{Blocked versus ready suspension.} Distinguish. (Nov 2024)
+\item \textbf{Context switching.} Steps and scenarios. (Aug 2025)
+\item \textbf{IPC with shared memory and message passing.} Illustrate. (Aug 2025)
+\item \textbf{\texttt{exec()}.} Its role in process management. (Oct 2025)
+\item \textbf{Short-term versus long-term schedulers.} (Oct 2025)
+\end{itemize}
+
+\subsection{Module 3}
+\begin{itemize}
+\item \textbf{Dining philosophers with a semaphore.} Solution and code. (Oct 2026 CAE-2, Oct 2025)
+\item \textbf{Banker's algorithm.} Need matrix and safe state. (Oct 2026 CAE-2)
+\item \textbf{Banker's with a new request.} Does granting keep the state safe? (Nov 2024)
+\item \textbf{Peterson's solution and mutual exclusion.} (Oct 2025)
+\item \textbf{Claim edge in the RAG.} Definition and prerequisite. (Oct 2025)
+\item \textbf{Deadlock recovery.} The ways a system can recover. (Oct 2025)
+\item \textbf{Wait-for graph.} Creation and use in deadlock detection. (Oct 2026 CAE-2)
+\item \textbf{All unsafe states are not deadlocks.} Prove it. (Nov 2024)
+\item \textbf{\texttt{/etc/shadow}.} Contents. (Nov 2024)
+\item \textbf{Packages in Linux.} Individual, multiple and group. (Nov 2024)
+\item \textbf{Shell variables and redirection.} (Nov 2024)
+\item \textbf{Blocking and ready suspension.} (Nov 2024)
+\end{itemize}
+
+\subsection{Module 4}
+\begin{itemize}
+\item \textbf{LRU page replacement.} Reference string $6,1,1,2,0,3,4,6,0,2,1,2,1,2,0,3,2,1,4,0$ with 3 frames: 14 faults, hit ratio $0.30$, miss ratio $0.70$. (Oct 2025)
+\item \textbf{LRU with a shorter string.} $4,7,6,1,7,6,1,2,7,2$ with 3 frames: 6 faults, hit ratio $0.40$, miss ratio $0.60$. (Nov 2024)
+\item \textbf{Belady's anomaly.} Reference string $1,2,3,4,1,2,5,1,2,3,4,5$: 9 faults with 3 frames, 10 with 4. (Sept 2024 CAE-1)
+\item \textbf{Memory allocation.} Five partitions $100,500,200,300,500$ and processes $200,417,110,426$. (Sept 2026 CAE-1)
+\item \textbf{Memory allocation.} Six partitions $230,420,680,700,300,210$ and processes $387,410,568,691$. (Sept 2024 CAE-1)
+\item \textbf{Address translation.} Logical and physical address spaces. (Sept 2026 CAE-1)
+\item \textbf{Address binding strategies.} Explain the different strategies. (Sept 2026 CAE-1)
+\item \textbf{Paging and its hardware support.} The page table, MMU, TLB. (Sept 2026 CAE-1)
+\item \textbf{Page fault frequency and thrashing.} How the approach prevents thrashing. (Oct 2025)
+\item \textbf{First fit versus next fit.} Differentiate. (Oct 2025)
+\item \textbf{Internal versus external fragmentation.} (Sept 2026 CAE-1)
+\end{itemize}
+
+\subsection{Module 5}
+\begin{itemize}
+\item \textbf{Disk scheduling with 200 tracks.} Requests $176,79,34,60,92,11,41,114$, head at 50: FCFS $510$, SSTF $204$. (Oct 2026 CAE-2)
+\item \textbf{Disk scheduling with 51 cylinders.} Head at 11, requests $1,36,16,34,9,12$: FCFS $111$, SSTF $61$, SCAN $88$, LOOK $60$. (Oct 2025)
+\item \textbf{Disk scheduling with 180 tracks.} Requests $76,90,41,135,50,170,65,20$, head at 45 moving right: SCAN $293$, C-LOOK $275$. (Sept 2024 CAE-1)
+\item \textbf{Linked allocation.} Explain with a diagram. (Oct 2026 CAE-2)
+\item \textbf{Indexed-sequential access.} Explain with a diagram. (Oct 2026 CAE-2)
+\item \textbf{File allocation methods.} Explain the different methods. (Sept 2024 CAE-1)
+\item \textbf{File system categories.} Logical categories and protection mechanisms. (Nov 2024)
+\item \textbf{Linked allocation in a file system.} Diagram. (Oct 2025)
+\item \textbf{Groups for permissions.} Multi-user collaboration. (Oct 2025)
+\item \textbf{ACL.} What it is and its function. (Oct 2025)
+\item \textbf{Access control and revocation.} Define both. (Nov 2024)
+\item \textbf{Root user.} Roles and responsibilities. (Nov 2024)
+\item \textbf{Seek time and latency time.} Definitions. (Oct 2025)
+\item \textbf{Tape storage allocation.} Which technique suits tape? (Oct 2025)
+\end{itemize}
+
+\section{Where the marks are}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} c X}
+\toprule Question type & Weight & Preparation\\\midrule
+Definition / short answer & 3 marks & Most numerous. Prepare 40 one-line definitions from the self-tests.\\
+Comparison (two systems) & 3 marks & Prepare as tables: OS types, mutex vs semaphore, paging vs segmentation, FCFS vs SJF, deadlock vs starvation, contiguous vs linked.\\
+Numerical / Gantt chart & 9 marks & Highest value. Six algorithms, each needs one clean worked example.\\
+Diagram & 9 marks & Ten diagrams: process states, schedulers, OS structures, Linux layers, RAG, wait-for graph, linked allocation, Gantt chart, paging, disk structure.\\
+\end{tabularx}
+\end{center}
+
+\section{Six-day study plan, 10 to 16 November}
+
+The plan assumes roughly 6 hours a day. If you have less, protect the numerical topics and the diagrams first.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.13\textwidth} p{0.22\textwidth} X p{0.20\textwidth}}
+\toprule Day & Module & Work & Check\\\midrule
+Tue 10 Nov & 1 & Read \texttt{Module-1} in full. Re-read your Sept 2026 CAE-1 paper and mark every part you could not answer. Do the self-test. & You can draw the Linux layer diagram and the three OS structures from memory.\\
+Wed 11 Nov & 2 & Read \texttt{Module-2}. Do all six scheduling numericals from Section 3 by hand, without looking. & You can produce a Gantt chart and both averages for FCFS, SJF and RR without notes.\\
+Thu 12 Nov & 3 & Read \texttt{Module-3}. Write out the Banker's algorithm on blank paper, then do the two Banker's questions from Section 3. & You can state the four deadlock conditions and produce a safe sequence with the Work table shown.\\
+Fri 13 Nov & 4 & Read \texttt{Module-4}. Do all four memory numericals and both page replacement strings. & You can translate a logical address and produce an LRU table with the right fault count.\\
+Sat 14 Nov & 5 & Read \texttt{Module-5}. Do all three disk scheduling questions. Then draw all ten diagrams from Section 5 on blank paper. & You can state the total head movement for SCAN and LOOK and explain why they differ.\\
+Sun 15 Nov & All & Re-read only what you marked weak. Write the formula sheet in Section 7 from memory, then compare. Sleep early. & A clean sheet with no gaps.\\
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Exam-morning rules.} Bring two pens and a ruler. Write the question number in the margin before starting a long answer. For every numerical answer, show the table or the Gantt chart, then the total. A correct final number with no working loses most of the marks; a correct method with an arithmetic slip usually keeps most of them.
+\end{exambox}
+
+\section{Formula sheet}
+
+\subsection{Scheduling (Module 2)}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Item & Formula\\\midrule
+Turnaround time & $TAT=CT-AT$\\
+Waiting time & $WT=TAT-BT$\\
+Average & $\dfrac{\sum}{n}$\\
+FCFS & FIFO ready queue; convoy effect\\
+SJF & Shortest burst; optimal average WT; starves long jobs\\
+SRT & Preemptive SJF (shortest remaining time)\\
+RR & Fixed quantum; quantum too small $\Rightarrow$ too many switches; too large $\Rightarrow$ FCFS\\
+Priority & Static or dynamic; starvation; priority inversion\\
+MLQ & Fixed queues, one algorithm each\\
+MLFQ & Move down on CPU use, up on waiting\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Memory management (Module 4)}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Item & Formula\\\midrule
+Logical address & $LA=(p,d)$, $p=\lfloor LA/PS\rfloor$, $d=LA\bmod PS$\\
+Physical address & $PA=f\times PS+d$\\
+Page fault steps & Find victim; update page table; write back dirty page\\
+Effective access time & $EAT=(1-p)m+p(m+I)$\\
+Hit / miss ratio & $\dfrac{\text{hits}}{n}$ and $\dfrac{\text{faults}}{n}$\\
+Internal fragmentation & Space inside an allocated block\\
+External fragmentation & Free space between blocks, too small to use\\
+First fit & First hole big enough\\
+Next fit & Continue from the last allocation\\
+Best fit & Smallest sufficient hole\\
+Worst fit & Largest hole\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Deadlocks and synchronisation (Module 3)}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Item & Formula\\\midrule
+Four conditions & Mutual exclusion; hold and wait; no preemption; circular wait\\
+Request edge & $P\to R$ (process wants the resource)\\
+Claim edge & $R\to P$ (resource assigned to the process)\\
+Need matrix & $\text{Need}=\text{Max}-\text{Allocation}$\\
+Work vector & $\text{Work}=\text{Available}$, then $\text{Work}+=\text{Allocation}_i$\\
+Safe state & Every process can eventually finish\\
+Producer-consumer & \texttt{mutex}=1, \texttt{full}=0, \texttt{empty}=N; wait on \texttt{empty} (producer) and \texttt{full} (consumer) \emph{before} taking \texttt{mutex}\\
+Peterson & \texttt{flag[i]=true}; wait while \texttt{flag[j] \&\& turn==j}; \texttt{flag[i]=false} on exit\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Disk and files (Module 5)}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Item & Formula\\\midrule
+Disk access time & Seek $+$ rotation latency $+$ transfer time\\
+FCFS & Serve in arrival order\\
+SSTF & Nearest request first\\
+SCAN & Sweep to the physical end, then reverse\\
+C-SCAN & One direction only; return without servicing\\
+LOOK & Like SCAN but reverses at the last request\\
+C-LOOK & Like C-SCAN but jumps to the last request\\
+Contiguous allocation & Consecutive blocks; fast, random access OK; external fragmentation\\
+Linked allocation & Pointers to next; sequential only; grows easily\\
+Indexed allocation & Index block of addresses; random access OK\\
+RAID & 0 stripe; 1 mirror; 5 distributed parity; 10 stripes of mirrors\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Linux (Modules 1, 3 and 5)}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Item & Formula\\\midrule
+File commands & \texttt{ls}, \texttt{cd}, \texttt{mkdir}, \texttt{rm}, \texttt{cp}, \texttt{mv}, \texttt{cat}, \texttt{touch}, \texttt{echo}, \texttt{man}\\
+Process commands & \texttt{fork}, \texttt{exec}, \texttt{ps}, \texttt{top}, \texttt{kill}, \texttt{nice}, \texttt{wait}\\
+Memory commands & \texttt{free -h}, \texttt{vmstat 1}, \texttt{top}, \texttt{ps aux}, \texttt{pmap}\\
+Users and groups & \texttt{useradd -m}, \texttt{userdel -r}, \texttt{passwd}, \texttt{usermod -aG}, \texttt{groupadd}\\
+Permissions & \texttt{chmod 755} = owner $rwx$, group $r-x$, others $r-x$\\
+Packages & \texttt{apt} (Debian/Ubuntu), \texttt{dnf} (Fedora/RHEL)\\
+Shell variables & \texttt{name=value}, no spaces around \texttt{=}\\
+Redirection & \texttt{>} overwrite, \texttt{>>} append, \texttt{<} input, \texttt{2>\&1} stderr to stdout\\
+Filters & \texttt{grep}, \texttt{sed}, \texttt{awk}, \texttt{cut}, \texttt{paste}, \texttt{uniq}, \texttt{sort}, \texttt{tr}, \texttt{wc}\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The ten diagrams to be able to draw}
+
+\begin{enumerate}
+\item The five-state process diagram with labelled transitions.
+\item Long-term, short-term and medium-term schedulers with the queues.
+\item Monolithic, layered and microkernel OS structures.
+\item The Linux architecture layers from user space to hardware.
+\item A Gantt chart for FCFS, SJF and RR.
+\item The producer-consumer shared buffer with \texttt{mutex}, \texttt{full} and \texttt{empty}.
+\item The resource-allocation graph with request and claim edges.
+\item The wait-for graph.
+\item Paging: logical address to page number and offset, then the page table lookup.
+\item Linked file allocation with the pointer chain.
+\end{enumerate}
+
+\section{Common mistakes that cost marks}
+
+\begin{enumerate}
+\item Using the wrong regression-style line: for a disk request, predict the \emph{request}, so use the $x$-on-$y$ line.
+\item Confusing SCAN with LOOK. SCAN goes to the physical end of the disk; LOOK stops at the last request.
+\item Forgetting that SSTF breaks ties arbitrarily, or that SJF can starve a long job.
+\item Not updating the recency order on an LRU \emph{hit}. The fault count changes.
+\item Forgetting that only a \emph{dirty} page needs writing back to disk.
+\item Adding the page number to the offset instead of substituting the frame number.
+\item Using $n-1$ instead of $n$ when computing average waiting time.
+\item Belady's anomaly: saying FIFO always improves with more frames. It does not.
+\item In Banker's algorithm, checking whether the request can be granted without recomputing the Work vector.
+\item Writing a Linux command without an example. "Explain \texttt{chmod}" needs a concrete \texttt{chmod 755 file}.
+\item Assuming root is needed for ordinary work, or using \texttt{su} where \texttt{sudo} is correct.
+\item In a comparison answer, writing two paragraphs instead of a table.
+\end{enumerate}
+
+\vfill
+\begin{center}\textit{Every numerical answer in this set was computed and checked. Where a past paper's own data is internally inconsistent, the question is flagged rather than silently answered wrongly.}\end{center}
+
+\end{document}

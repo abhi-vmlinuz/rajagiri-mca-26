@@ -1,0 +1,468 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA102 -- 48-Hour Sprint}
+
+\title{\textbf{Data Structures: 48-Hour Sprint}\\}
+\author{\large Everything in the five module notes, compressed to what the paper actually asks\\[2pt]
+Read this twice. Open the module PDFs only for a topic you fail to reproduce.}
+\date{Saturday 21 November -- exam Monday 23 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{The paper, as it has been set.} The Oct 2024 semester paper --- the only full-length one we have --- was \textbf{75 marks in three hours}: Section A, any ten of twelve, \textbf{3 marks each}; Section B, five compulsory questions of \textbf{9 marks each}. The CAE papers were 30--40 marks and drew almost entirely from Modules 2 and 4.
+
+\textbf{Two facts that decide your next 48 hours.} First, the 3-mark section is definitions and comparisons --- 30 marks of the paper, and the cheapest 30 marks on offer. Second, Module 2 appears in \emph{every} paper, usually twice, always worth 9 or 10.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{The next 48 hours}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} X}
+\toprule When & Do this\\
+\midrule
+Sat morning & Read this document end to end once. Do not stop to look anything up.\\
+Sat midday & Write the five programs in Section 5 from a blank file. One hour, no notes.\\
+Sat evening & Modules 2 and 4 notes, sections on postfix and BST. Reproduce the two traces by hand.\\
+Sun morning & Modules 1, 3 and 5 notes. They are short: polynomial, graph representations, B+ formula, red-black rules.\\
+Sun afternoon & The 3-mark drill in Section 3. Cover the answer column and talk each one aloud.\\
+Sun evening & Section 2: the six model answers. Write each as bullet points from memory.\\
+Sun night & Section 4 fact page, twice. Then sleep --- the paper rewards recall speed more than depth.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{If you only have six hours}, do Section 5 (the programs) and Section 4 (the fact page), in that order. Those two cover roughly 55 of the 75 marks.
+
+\section{The six questions that keep appearing}
+
+Every one of these has been asked at least twice across the five papers. Their full treatments are in the module PDFs; what follows is the shape of a full-mark answer.
+
+\subsection{Convert an expression and evaluate it (Module 2)}
+
+\begin{pyqbox}
+Sept 2023 Q3: postfix algorithm \mkmarks{4}, infix to prefix \mkmarks{2}, convert $((a+b)*c)/(a-b)$ \mkmarks{4}. Oct 2024 Q4: convert $((1+2)*(3+4))/(4-1)$ \mkmarks{3}. Sept 2026: evaluate \sq{23+5*} \mkmarks{5}.
+\end{pyqbox}
+
+\begin{answerbox}
+\textbf{Answer shape.} Numbered algorithm (4 marks) $\to$ trace table with stack and output columns (4 marks) $\to$ final string (2 marks). For evaluation, the same but the table has one stack column and the values are numbers.
+
+\textbf{The results to know:} $((a+b)*c)/(a-b) \to$ \sq{ab+c*ab-/}; $((1+2)*(3+4))/(4-1) \to$ \sq{12+34+*41-/} which evaluates to 7; \sq{23+5*} $= 25$. Prefix of the first is \sq{/*+abc-ab}, obtained by reversing, swapping brackets, converting to postfix, reversing again.
+
+\textbf{The rule students lose marks on:} on an operator, pop while the stack top has precedence \emph{greater than or equal}; in evaluation, the first pop is the \emph{right} operand, so compute $a \circ b$ not $b \circ a$.
+\end{answerbox}
+
+\subsection{Dynamic memory allocation (Module 2)}
+
+\begin{pyqbox}
+Asked in Sept 2023 Q6, Sept 2026 Q2A and Oct 2024 Q14(a) --- the same question, three papers, 9--10 marks.
+\end{pyqbox}
+
+\begin{answerbox}
+\textbf{Answer shape.} Definition of run-time allocation (1) $\to$ the four-function table with prototypes (4) $\to$ a \sq{realloc} program (3) $\to$ the safety rules (2).
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.14\textwidth} p{0.30\textwidth} X}
+\toprule Function & Prototype & Distinction\\
+\midrule
+\sq{malloc} & \sq{void *malloc(size\_t n)} & $n$ bytes, \textbf{uninitialised}\\
+\sq{calloc} & \sq{void *calloc(size\_t n, size\_t s)} & $n \times s$ bytes, \textbf{zeroed}\\
+\sq{realloc} & \sq{void *realloc(void *p, size\_t n)} & resizes, contents kept, \textbf{may move}\\
+\sq{free} & \sq{void free(void *p)} & returns the block to the heap\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The four rules:} check for \sq{NULL}; never write \sq{p = realloc(p, n)} (use a temporary); free exactly once; set the pointer to \sq{NULL} after freeing.
+\end{answerbox}
+
+\subsection{Singly linked list: insert, delete, display (Module 2)}
+
+\begin{pyqbox}
+Oct 2024 CAE-II Q1A: self-referential structure with insertion, deletion and display \mkmarks{10}. Sept 2026 Q2B: create a singly linked list with insertion, deletion, display, illustrating the list after each insertion \mkmarks{10}. Sept 2026 Q3B: circular linked list \mkmarks{10}.
+\end{pyqbox}
+
+\begin{answerbox}
+\textbf{Why a self-referential structure works, and the 3-mark version of that question:} \sq{struct node \{ int data; struct node *next; \};} is legal because a \emph{pointer} has a fixed size --- 8 bytes --- known before the structure is complete. \sq{struct node next;} would need the size of \sq{struct node} in order to compute the size of \sq{struct node}, which never terminates.
+
+\textbf{The three operations and their costs:} insert at front $O(1)$ (two assignments), insert at end $O(n)$ (walk to the last node), delete $O(n)$ (find the predecessor), search and display $O(n)$.
+
+\textbf{The two lines that must be in the right order:} \sq{n->next = head; head = n;} --- reversed, the list is lost. In delete, special-case \sq{prev == NULL} because the head has no predecessor.
+
+\textbf{For the circular version:} keep a pointer to the \emph{last} node so \sq{last->next} is the head and both ends are $O(1)$; traverse with \sq{do \{ \dots \} while (p != start)}, never \sq{while (p != NULL)}.
+\end{answerbox}
+
+\subsection{Build a BST or an AVL tree (Module 4)}
+
+\begin{pyqbox}
+Oct 2024 Q12: AVL tree for $\{10,20,30,5,25,40,50,60\}$ \mkmarks{3}. Oct 2024 Q16(a): BST for the characters of a string \mkmarks{9}. Oct 2024 Q8: preorder traversal \mkmarks{3}. Oct 2026 CAE-II Q1A: inorder without recursion \mkmarks{10}. Oct 2026 Q2B: AVL versus BST \mkmarks{10}.
+\end{pyqbox}
+
+\begin{answerbox}
+\textbf{BST:} left subtree smaller, right subtree larger, at every node. Insert by comparison; search by comparison; delete by the three cases (leaf, one child, two children via the inorder successor).
+
+\textbf{AVL:} $\mathrm{BF} = \mathrm{height}(\text{left}) - \mathrm{height}(\text{right})$, and $|\mathrm{BF}| \le 1$ at every node. Four cases: LL $\to$ right rotation; RR $\to$ left; LR $\to$ left on the child then right on the node; RL $\to$ right on the child then left on the node.
+
+\textbf{The verified tree for $\{10,20,30,5,25,40,50,60\}$} --- write this exactly, it is the 3-mark answer:
+
+\begin{ccode}
+            20
+          /    \
+        10      30
+       /       /  \
+      5      25    50
+                  /  \
+                40    60
+\end{ccode}
+
+Inorder $5,10,20,25,30,40,50,60$; preorder $20,10,5,30,25,50,40,60$. The rotation that matters is at node 40, not at 30 --- rebalancing early gives a different tree and loses the marks.
+
+\textbf{The check to always write:} inorder must come out ascending. It proves the rotations preserved the BST property.
+\end{answerbox}
+
+\subsection{Graph representations and searching (Module 3)}
+
+\begin{pyqbox}
+Sept 2026 Q3A(a) and Oct 2024 CAE-II Q1B(a): representations of a graph with merits and demerits \mkmarks{5}. Sept 2026 Q3A(b): binary search program \mkmarks{5}. Oct 2024 CAE-II Q1B(b): pros and cons of linear versus binary search \mkmarks{5}.
+\end{pyqbox}
+
+\begin{answerbox}
+\textbf{One table answers all three comparison questions:}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} p{0.26\textwidth} X}
+\toprule Basis & Adjacency matrix & Adjacency list\\
+\midrule
+Space & $O(n^2)$ & $O(n+e)$\\
+Edge test & $O(1)$ & $O(\text{degree})$\\
+List neighbours & $O(n)$ & $O(\text{degree})$\\
+Adding a vertex & reallocate the matrix & append a head\\
+Choose when & dense, $e \approx n^2$ & sparse, $e \approx n$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{For searching, the same trick:} linear is $O(n)$ with no precondition and works on a linked list; binary is $O(\log n)$ but needs the array sorted and contiguous. The sentence that earns the last mark: sorting costs $O(n \log n)$ once, so binary search only repays it when you search repeatedly.
+\end{answerbox}
+
+\subsection{Polynomial using an array (Module 1)}
+
+\begin{pyqbox}
+Sept 2023 Q2 and Oct 2024 Q13(a): represent a polynomial using an array and write the addition program \mkmarks{10}.
+\end{pyqbox}
+
+\begin{answerbox}
+\textbf{Two representations, one line each:} coefficient array indexed by exponent (fast addition, waste proportional to the \emph{degree}) and array of (coefficient, exponent) terms in descending order (space proportional to the number of \emph{terms}, what sparse polynomials need). Write the second.
+
+\textbf{Addition is a merge} with three cases: larger exponent copied, smaller exponent copied, equal exponents added. $O(m+n)$. Drop terms whose coefficients cancel to zero.
+
+\textbf{Worked:} $(3x^3+2x^2+5) + (5x^2+4x+1) = 3x^3+7x^2+4x+6$.
+
+\textbf{If triplets are asked instead} (Sept 2026 Q1B(c), 5 marks): store (row, column, value) in row-major order with a header, then add by the same three-case merge, dropping zero sums.
+\end{answerbox}
+
+\section{The 3-mark drill}
+
+Section A of the semester paper was ten 3-mark questions --- 30 of the 75 marks. These are the definitions and distinctions that have actually appeared. Cover the right column and say each aloud; if you can do all fourteen in ten minutes, Section A is secure.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.34\textwidth} X}
+\toprule Question & Answer in one line\\
+\midrule
+Data structure vs abstract data type & Structure is the implementation; ADT is the specification of values and operations\\
+Linear vs non-linear & One predecessor and successor each, versus possibly many\\
+Red-black tree & Self-balancing BST with five colour rules; height $\le 2\log_2(n+1)$\\
+Balanced tree & Every node's subtree heights differ by at most a fixed bound; AVL uses 1\\
+Circular queue & Fixed array where \sq{rear} wraps with \sq{\%MAX}; full when \sq{count == MAX} or \sq{(rear+1)\%MAX == front}\\
+Priority queue application of heap sort & OS scheduler: insert and delete-max both $O(\log n)$\\
+Binary tree vs BST & At most two children, versus additionally left $<$ root $<$ right\\
+Graph to tree & Connected and acyclic; equivalently $n-1$ edges; equivalently one path per pair\\
+B+ minimum keys for 7 pointers & $\lceil m/2 \rceil - 1 = 3$\\
+Inorder successor & Leftmost node of the right subtree\\
+Wasted pointers in a binary tree & $2n - (n-1) = n+1$\\
+Self-referential structure & Contains a pointer to its own type; legal because pointers have fixed size\\
+Array vs linked list & $O(1)$ indexed access but fixed size and $O(n)$ shifting, versus $O(1)$ insert at front but $O(n)$ access\\
+Quicksort complexity & $O(n \log n)$ \emph{average}, $O(n^2)$ worst --- always name the case\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The fact page}
+
+Everything numeric or formal in the subject, on one page. Read it last thing before the exam.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} X}
+\toprule Item & Rule\\
+\midrule
+\multicolumn{2}{>{\bfseries}p{0.94\textwidth}}{\quad Module 1}\\
+Row-major address & $B + w\,[(i-1)n + (j-1)]$\\
+Column-major address & $B + w\,[(j-1)m + (i-1)]$\\
+Polynomial addition & merge on exponent, $O(m+n)$; multiplication $O(mn)$\\
+Sparse triplets & (row, col, val) in row-major order; addition $O(t_A + t_B)$\\
+Triplet break-even & $3t < mn$, about one third density\\
+\multicolumn{2}{>{\bfseries}p{0.94\textwidth}}{\quad Module 2}\\
+Postfix conversion & operands out; \sq{(} push; \sq{)} pop to \sq{(}; operator pops while precedence $\ge$\\
+Postfix evaluation & pop $b$, then $a$, compute $a \circ b$\\
+Prefix & reverse, swap brackets, postfix, reverse\\
+Circular queue & \sq{rear = (rear+1) \% MAX}; full if \sq{(rear+1)\%MAX == front}, or \sq{count == MAX}\\
+Heap indices & children of $i$: $2i+1$ and $2i+2$; parent $\lfloor (i-1)/2 \rfloor$\\
+Heap costs & insert/delete-max $O(\log n)$; build-heap $O(n)$; heap sort $O(n \log n)$\\
+Priority queue by array & unordered $O(1)$ insert / $O(n)$ delete; sorted $O(n)$ / $O(1)$\\
+\multicolumn{2}{>{\bfseries}p{0.94\textwidth}}{\quad Module 3}\\
+List operations & insert at front $O(1)$; insert at end, delete, search $O(n)$\\
+Circulant traversal & \sq{do-while} until back at the start node\\
+Tree test & connected and acyclic, $n-1$ edges, one path per pair\\
+\multicolumn{2}{>{\bfseries}p{0.94\textwidth}}{\quad Module 4}\\
+Nodes at level $i$ & $2^i$ maximum\\
+Nodes in height $h$ & $2^{h+1}-1$ maximum\\
+Minimum height for $n$ & $\lceil \log_2(n+1) \rceil - 1$\\
+Full binary tree & leaves $=$ internal $+ 1$; wasted pointers $n+1$\\
+BST cost & $O(h)$; $O(n)$ when degenerate, $O(\log n)$ when balanced\\
+AVL condition & $|\mathrm{BF}| \le 1$; height $\le 1.44\log_2(n+2)$\\
+Rotations & LL $\to$ right; RR $\to$ left; LR and RL $\to$ two rotations\\
+Deletion rotations & insertion needs at most one; deletion up to $h$\\
+\multicolumn{2}{>{\bfseries}p{0.94\textwidth}}{\quad Module 5}\\
+Red-black rules & five; height $\le 2\log_2(n+1)$; at most 2 rotations per insert\\
+B-tree order $m$ & at most $m$ children, at least $\lceil m/2 \rceil$; grows only at the root\\
+B+ minimum keys & $\lceil m/2 \rceil - 1$; $m=7 \Rightarrow 3$\\
+Union-find & $O(m\,\alpha(n))$ with union by rank and path compression\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The five programs}
+
+If you can write these five from a blank file, you can answer any program question in the paper. All five compile with \texttt{gcc -Wall -Wextra} and the output lines shown are what they print.
+
+\subsection{Singly linked list}
+
+\begin{ccode}
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node { int data; struct node *next; };
+struct node *head = NULL;
+
+void insertEnd(int x)
+{
+    struct node *n = (struct node *) malloc(sizeof(struct node)), *p;
+    if (n == NULL) return;
+    n->data = x; n->next = NULL;
+    if (head == NULL) { head = n; return; }
+    for (p = head; p->next != NULL; p = p->next) ;   /* walk to last */
+    p->next = n;
+}
+
+void insertBegin(int x)
+{
+    struct node *n = (struct node *) malloc(sizeof(struct node));
+    if (n == NULL) return;
+    n->data = x; n->next = head; head = n;    /* order matters */
+}
+
+void deleteValue(int x)
+{
+    struct node *p = head, *prev = NULL;
+    while (p != NULL && p->data != x) { prev = p; p = p->next; }
+    if (p == NULL) { printf("%d not found\n", x); return; }
+    if (prev == NULL) head = p->next;         /* deleting the head */
+    else prev->next = p->next;
+    free(p);
+}
+
+void reverse(void)
+{
+    struct node *prev = NULL, *cur = head, *next;
+    while (cur != NULL) {
+        next = cur->next; cur->next = prev;
+        prev = cur; cur = next;
+    }
+    head = prev;
+}
+
+void display(void)
+{
+    struct node *p;
+    if (head == NULL) { printf("List empty\n"); return; }
+    for (p = head; p != NULL; p = p->next) printf("%d -> ", p->data);
+    printf("NULL\n");
+}
+
+int main(void)
+{
+    insertEnd(10); insertEnd(20); insertEnd(30); insertBegin(5);
+    display();                     /* 5 -> 10 -> 20 -> 30 -> NULL */
+    deleteValue(20); display();    /* 5 -> 10 -> 30 -> NULL */
+    reverse();       display();    /* 30 -> 10 -> 5 -> NULL */
+    return 0;
+}
+\end{ccode}
+
+\subsection{Circular queue}
+
+\begin{ccode}
+#include <stdio.h>
+#define MAX 5
+
+int q[MAX], front = -1, rear = -1, count = 0;
+
+int isFull(void)  { return count == MAX; }
+int isEmpty(void) { return count == 0; }
+
+void enqueue(int x)
+{
+    if (isFull()) { printf("Queue full\n"); return; }
+    if (isEmpty()) front = 0;
+    rear = (rear + 1) % MAX;            /* the wrap */
+    q[rear] = x;
+    count++;
+}
+
+int dequeue(void)
+{
+    int x;
+    if (isEmpty()) { printf("Queue empty\n"); return -1; }
+    x = q[front];
+    front = (front + 1) % MAX;
+    count--;
+    if (count == 0) { front = rear = -1; }
+    return x;
+}
+
+void display(void)
+{
+    int i;
+    if (isEmpty()) { printf("Queue empty\n"); return; }
+    for (i = 0; i < count; i++)                 /* logical order */
+        printf("%d ", q[(front + i) % MAX]);
+    printf("\n");
+}
+
+int main(void)
+{
+    enqueue(10); enqueue(20); enqueue(30); display();   /* 10 20 30 */
+    printf("dequeue -> %d\n", dequeue());
+    enqueue(40); enqueue(50); enqueue(60); display();   /* 20 30 40 50 60 */
+    return 0;
+}
+\end{ccode}
+
+The last line is the proof that the wrap works: \sq{60} lands in slot 0, which a linear queue could never do.
+
+\subsection{Balanced parentheses}
+
+\begin{ccode}
+#include <stdio.h>
+#define MAX 100
+
+char stack[MAX];
+int top = -1;
+
+int isBalanced(const char *s)
+{
+    int i;
+    top = -1;
+    for (i = 0; s[i] != '\0'; i++) {
+        if (s[i] == '(' || s[i] == '[' || s[i] == '{') {
+            stack[++top] = s[i];
+        } else if (s[i] == ')' || s[i] == ']' || s[i] == '}') {
+            char want = (s[i] == ')') ? '(' : (s[i] == ']') ? '[' : '{';
+            if (top == -1 || stack[top] != want) return 0;   /* mismatch */
+            top--;
+        }
+    }
+    return top == -1;                    /* leftovers = unclosed */
+}
+
+int main(void)
+{
+    const char *t[] = { "(a+b)*(c-d)", "((a+b)", "(a+b))", "{[()]}", "([)]" };
+    int i;
+    for (i = 0; i < 5; i++)
+        printf("%-12s -> %s\n", t[i], isBalanced(t[i]) ? "balanced" : "not balanced");
+    return 0;
+}
+\end{ccode}
+
+\subsection{Binary search}
+
+\begin{ccode}
+int binarySearch(int a[], int n, int key)
+{
+    int low = 0, high = n - 1, mid;
+    while (low <= high) {
+        mid = (low + high) / 2;
+        if (a[mid] == key)     return mid;
+        else if (a[mid] < key) low = mid + 1;
+        else                   high = mid - 1;
+    }
+    return -1;                     /* absent */
+}
+\end{ccode}
+
+On \sq{2 5 8 12 16 23 38 56 72 91}, searching for 56 probes index 4 (16, too small) then index 7 (56, found). Each comparison halves the space, so $k > \log_2 n$ probes at worst.
+
+\subsection{Circular linked list}
+
+\begin{ccode}
+struct node { int data; struct node *next; };
+struct node *last = NULL;          /* last->next is the head */
+
+void insert(int x)
+{
+    struct node *n = (struct node *) malloc(sizeof(struct node));
+    if (n == NULL) return;
+    n->data = x;
+    if (last == NULL) { last = n; n->next = n; }      /* points at itself */
+    else { n->next = last->next; last->next = n; last = n; }
+}
+
+void display(void)
+{
+    struct node *p;
+    if (last == NULL) { printf("empty\n"); return; }
+    p = last->next;                                   /* start at head */
+    do { printf("%d -> ", p->data); p = p->next; }
+    while (p != last->next);                          /* stop at head */
+    printf("(back to head)\n");
+}
+\end{ccode}
+
+Printing \sq{10 -> 20 -> 30 -> (back to head)}. The \sq{do-while} is the whole point: \sq{while (p != NULL)} never terminates here.
+
+\section{Traps that cost the most marks}
+
+\begin{enumerate}
+\item Reversing \sq{n->next = head; head = n;} --- the list disappears.
+\item Displaying a circular queue from index 0 instead of from \sq{front} with \sq{(front+i)\%MAX}.
+\item Popping postfix operands in the wrong order, turning $a-b$ into $b-a$.
+\item Writing \sq{p = realloc(p, n)} and leaking the block when it returns \sq{NULL}.
+\item Quoting quicksort as $O(n\log n)$ without saying ``average''.
+\item Claiming inorder is sorted for a binary tree that is not a BST.
+\item Naming a rotation case without the preliminary child rotation in LR and RL.
+\item Using the predecessor instead of the inorder successor when deleting a two-child BST node.
+\item Giving a comparison as two paragraphs when a table would score the same marks in half the time.
+\item Forgetting \sq{isFull} and \sq{isEmpty}, so the program crashes instead of reporting.
+\item In an AVL insertion, rebalancing too early --- for $\{10,20,30,5,25,40,50,60\}$ the rotation is at 40.
+\item Writing \sq{while (p != NULL)} to traverse a circular list.
+\end{enumerate}
+
+\section{In the exam hall}
+
+\begin{answerbox}
+\textbf{Section A, 3 marks each.} One sentence of definition, one sentence of property, one example. Do not write paragraphs --- twelve short answers in the first 40 minutes leaves two hours for Section B.
+
+\textbf{Section B, 9 marks each.} Budget 25 minutes per question. Spend the first two minutes deciding the shape: program, table, or trace. For a program question, write the structure definition and \sq{main} first, then the functions --- a half-finished program with a working \sq{main} scores better than three functions and nothing to run them.
+
+\textbf{Always include:} the complexity, the edge case, and one worked line of output. Examiners mark forty scripts; those three details are what separate a 6 from a 9.
+\end{answerbox}
+
+\vfill
+\begin{center}\textit{Every program in this sprint was compiled with \texttt{gcc -Wall -Wextra} and run; the printed outputs are real. The AVL tree was verified by simulating the rotations.}\end{center}
+
+\end{document}

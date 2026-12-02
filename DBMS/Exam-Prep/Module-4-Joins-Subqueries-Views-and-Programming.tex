@@ -1,0 +1,497 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA103 -- Module 4: Joins, Subqueries, Views and PL/SQL}
+
+\title{\textbf{Module 4: Joins, Subqueries, Views and Database Programming}\\}
+\author{\large Querying several tables, nested and correlated queries, views,\\[2pt]
+transaction and access control, cursors, procedures, functions and triggers}
+\date{Exam: Wednesday 25 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 4.1 to 4.4: querying multiple tables and the types of SQL join; subqueries including correlated subqueries, EXISTS, ANY and ALL; views and their types; transaction control commands (COMMIT, ROLLBACK, SAVEPOINT); DCL (GRANT and REVOKE); implicit and explicit cursors; stored procedures, functions and triggers, including DDL and event triggers.
+
+\textbf{This module is where the October CAE-II lived.} It asked for joins, trigger types, forms and linked tables --- three of four questions came from here or Module 5. The PL/SQL code is the only part of the subject where you must reproduce syntax exactly, so learn five templates and adapt them rather than inventing syntax under pressure.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{Querying more than one table}
+
+\begin{pyqbox}
+\textbf{Oct 2026 CAE-II Q1A.} Explain the need for querying multiple tables in a relational database. Discuss how SQL joins help retrieve related information from multiple tables, with suitable examples. \mkmarks{10}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{The need.} Normalisation deliberately splits facts across tables so that each is stored once. A student's name lives in \texttt{Student}, the course title in \texttt{Course}, and the fact that the student took the course in \texttt{Enroll}. Any question that spans two of those facts --- ``who took DBMS?'' --- therefore spans two tables. There is no way to answer it from one table without either duplicating data (which is what normalisation removed) or combining tables at query time.
+
+\textbf{The mechanism.} A join pairs rows from two tables according to a condition, producing a wider intermediate result. The condition is usually equality of a foreign key with the primary key it references. The DBMS can execute the pairing by nested loops, by sorting and merging, or by hashing; the query you write is the same either way.
+
+\textbf{Why not always one big table?} Because the redundancy would return: the department name would repeat on every employee row, and updating it would mean updating thousands of rows. Joins let you keep the facts separate and recombine them on demand.
+\end{solbox}
+
+\subsection{The join family}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Join & What it returns\\
+\midrule
+Cross (Cartesian) & Every row of $A$ paired with every row of $B$. $m \times n$ rows. Written \sq{FROM a, b} with no condition.\\
+Inner (theta) & Pairs satisfying \emph{any} condition, e.g.\ \sq{s.age > e.age}.\\
+Equi & Inner join whose condition is equality, e.g.\ \sq{s.dept = d.dept}.\\
+Natural & Equi join on \emph{all} same-named columns, with the duplicate column removed.\\
+Self & A table joined to itself with two aliases. Required for ``who earns more than their manager''.\\
+Left outer & All rows of the left table, with NULLs where the right has no match.\\
+Right outer & All rows of the right table, NULLs on the left.\\
+Full outer & All rows of both, NULLs wherever there is no match.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{sqlcode}
+-- inner: only students who have enrolled
+SELECT s.sname, c.cname
+FROM   student s JOIN enroll e ON s.sid = e.sid
+                JOIN course c ON e.cid = c.cid;
+
+-- left outer: every student, enrolled or not
+SELECT s.sname, c.cname
+FROM   student s LEFT JOIN enroll e ON s.sid = e.sid
+                 LEFT JOIN course c ON e.cid = c.cid;
+
+-- self join: employees earning more than their manager
+SELECT e.ename AS employee, m.ename AS manager
+FROM   employee e JOIN employee m ON e.mgr_id = m.empno
+WHERE  e.salary > m.salary;
+\end{sqlcode}
+
+\textbf{The left outer join is the answer to ``list every X and, where applicable, its Y''.} With an inner join, the Xs that have no Y disappear silently --- which is exactly the bug that makes a report look short. Use it whenever the question says \emph{all}, \emph{every} or \emph{including those with none}.
+
+\begin{dangerbox}
+\textbf{The forgotten join condition.} \sq{FROM a, b WHERE a.x = 1} with no join predicate is a Cartesian product: 1000 rows times 1000 rows is a million-row answer and a mark of zero. If your query is slow and the output looks like nonsense, count your join conditions: $n$ tables need at least $n-1$.
+\end{dangerbox}
+
+\section{Subqueries}
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q15(a).} Discuss the different types of subqueries with examples. \mkmarks{9}
+\end{pyqbox}
+
+A \textbf{subquery} is a SELECT inside another statement. The taxonomy is by three independent questions:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Axis & Two options\\
+\midrule
+Result shape & \textbf{Scalar / single-row}: returns one value, usable with \sq{=}. \textbf{Multi-row}: returns a set, needs \sq{IN}, \sq{ANY} or \sq{ALL}.\\
+Dependency & \textbf{Non-correlated}: independent, evaluated once. \textbf{Correlated}: references the outer row, evaluated once per outer row.\\
+Position & In WHERE, in FROM (inline view), in SELECT (scalar), or in HAVING.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{sqlcode}
+-- scalar, non-correlated: one value
+SELECT sname FROM student
+WHERE  age > (SELECT AVG(age) FROM student);
+
+-- multi-row with IN
+SELECT sname FROM student
+WHERE  sid IN (SELECT sid FROM enroll WHERE cid = 'C1');
+
+-- multi-row with ANY / ALL
+SELECT sname FROM student
+WHERE  age > ANY (SELECT age FROM student WHERE city = 'Delhi');   -- > the minimum
+SELECT sname FROM student
+WHERE  age > ALL (SELECT age FROM student WHERE city = 'Delhi');   -- > the maximum
+
+-- correlated EXISTS: re-evaluated for every outer row
+SELECT c.cname FROM course c
+WHERE  EXISTS (SELECT 1 FROM enroll e WHERE e.cid = c.cid);
+\end{sqlcode}
+
+\begin{rememberbox}
+\textbf{\sq{ANY} and \sq{ALL} decoded once and for all.} \sq{> ANY (S)} means ``greater than at least one'', i.e.\ $>$ MIN. \sq{> ALL (S)} means ``greater than every one'', i.e.\ $>$ MAX. Swap the operator and the roles reverse: \sq{< ANY} is $<$ MAX, \sq{< ALL} is $<$ MIN. Students lose marks here every year; write the MIN/MAX equivalent in the margin before you answer.
+\end{rememberbox}
+
+\textbf{Correlated versus not} is the part examiners probe. A non-correlated subquery runs once and its result is a constant for the outer query. A correlated subquery mentions the outer table, so it logically runs per outer row --- which is why it is slower, and why \sq{EXISTS} with a correlated subquery is the standard way to express ``has at least one''.
+
+\begin{sqlcode}
+-- NOT EXISTS: courses with no students at all
+SELECT c.cname FROM course c
+WHERE  NOT EXISTS (SELECT 1 FROM enroll e WHERE e.cid = c.cid);
+\end{sqlcode}
+
+\section{Views}
+
+A \textbf{view} is a stored query that behaves like a table. It holds no data of its own; the DBMS substitutes its definition when you query it.
+
+\begin{sqlcode}
+CREATE OR REPLACE VIEW v_cse_students AS
+SELECT sid, sname, age
+FROM   student
+WHERE  dept = 'CSE'
+WITH CHECK OPTION;
+\end{sqlcode}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X}
+\toprule Type & Meaning\\
+\midrule
+Simple view & Derived from one table, no aggregates, no DISTINCT, no GROUP BY. Usually updatable.\\
+Complex view & Joins, aggregates, GROUP BY, set operations. Generally \emph{not} updatable.\\
+Materialised view & The result is physically stored and refreshed periodically. Faster reads, stale data, needs storage.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Advantages, in the order examiners like:} (1) \emph{security} --- expose three columns instead of twenty, and hide salary; (2) \emph{simplicity} --- a complex join becomes a named object; (3) \emph{logical data independence} --- change the base tables and keep the view's shape stable; (4) \emph{presenting a different perspective} per user group.
+
+\textbf{Updatability rules.} A view is updatable if each row maps to exactly one base row: no aggregates, no DISTINCT, no GROUP BY, no set operations, and all NOT NULL columns of the base table must be reachable. \sq{WITH CHECK OPTION} rejects any INSERT or UPDATE through the view that would make the row invisible to it --- inserting a non-CSE student through the view above fails, which is usually what you want.
+
+\begin{dangerbox}
+\sq{WITH CHECK OPTION} is not the same as a constraint. It only restricts changes made \emph{through that view}; the base table can still be changed directly. Say ``enforced on the view'' and you have the mark.
+\end{dangerbox}
+
+\section{Transaction control and access control}
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q15(b).} Explain and illustrate the significance of TCL commands and DCL commands. \mkmarks{9}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{TCL --- transaction control.} These commands decide whether the work done so far becomes permanent.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X}
+\toprule Command & Effect\\
+\midrule
+\sq{COMMIT} & Makes all changes since the last commit permanent and visible to others; releases locks.\\
+\sq{ROLLBACK} & Undoes all changes since the last commit (or since a savepoint).\\
+\sq{SAVEPOINT name} & Marks a point inside a transaction that a later rollback can return to.\\
+\sq{SET TRANSACTION} & Sets isolation level or read-only mode for the transaction.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{sqlcode}
+UPDATE account SET balance = balance - 1000 WHERE acc_no = 'A1';
+SAVEPOINT after_debit;
+UPDATE account SET balance = balance + 1000 WHERE acc_no = 'A2';
+ROLLBACK TO after_debit;   -- the credit is undone, the debit is still pending
+COMMIT;                    -- the debit becomes permanent
+\end{sqlcode}
+
+\textbf{Why they matter.} Without TCL there is no way to group operations into an atomic unit, so the atomicity half of ACID is impossible. \sq{SAVEPOINT} lets a long transaction recover from a partial failure without discarding everything --- essential in batch jobs.
+
+\textbf{DCL --- data control language.} These commands control \emph{who may do what}.
+
+\begin{sqlcode}
+GRANT SELECT, INSERT ON student TO alice;
+GRANT ALL PRIVILEGES ON student TO hr WITH GRANT OPTION;
+REVOKE INSERT ON student FROM alice;
+-- object privileges: SELECT, INSERT, UPDATE, DELETE, ALTER, INDEX, EXECUTE
+-- system privileges: CREATE TABLE, CREATE SESSION, CREATE USER
+\end{sqlcode}
+
+\textbf{Why they matter.} This is the DBMS-level half of security, complementing views. A view hides columns; a privilege prevents access to the table at all. \sq{WITH GRANT OPTION} allows the grantee to pass the privilege on, which is convenient and dangerous, because revocation then has to cascade.
+\end{solbox}
+
+\section{Cursors}
+
+A \textbf{cursor} is a pointer into the result set of a query, allowing a PL/SQL program to process rows one at a time. SQL is set-oriented; PL/SQL is not, so the cursor is the bridge.
+
+\subsection{Implicit cursors}
+
+Every DML statement in PL/SQL creates an implicit cursor named \sq{SQL}, with four attributes.
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q4.} Write an implicit cursor to display the number of records updated for an update operation in a table. \mkmarks{3}
+\end{pyqbox}
+
+\begin{solbox}
+\begin{sqlcode}
+BEGIN
+  UPDATE employee SET salary = salary * 1.10 WHERE dept = 'CSE';
+  DBMS_OUTPUT.PUT_LINE('Rows updated: ' || SQL%ROWCOUNT);
+END;
+/
+\end{sqlcode}
+The four attributes: \sq{SQL\%ROWCOUNT} (rows affected by the last statement), \sq{SQL\%FOUND} (TRUE if at least one row), \sq{SQL\%NOTFOUND} (the opposite), \sq{SQL\%ISOPEN} (always FALSE for an implicit cursor).
+\end{solbox}
+
+\subsection{Explicit cursors}
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q9.} Write and illustrate the steps for using an explicit cursor. \mkmarks{3}
+
+\textbf{Nov 2024 Q16(b).} Write an explicit cursor for listing the palindrome names in a table. \mkmarks{9}
+\end{pyqbox}
+
+The five steps are the answer to Q9, and they are the skeleton of every cursor program:
+
+\begin{enumerate}
+\item \textbf{DECLARE} the cursor with its query.
+\item \textbf{OPEN} it, which executes the query and positions before the first row.
+\item \textbf{FETCH} the next row into variables.
+\item \textbf{Test} \sq{c\%NOTFOUND} and exit the loop when done.
+\item \textbf{CLOSE} it, releasing resources.
+\end{enumerate}
+
+\begin{solbox}
+\textbf{Palindrome names, the full program.} Oracle has no built-in REVERSE, so compare character by character.
+\begin{sqlcode}
+DECLARE
+  CURSOR c_names IS SELECT sname FROM student;
+  v_name  student.sname%TYPE;
+  v_flag  CHAR(1);
+BEGIN
+  OPEN c_names;
+  LOOP
+    FETCH c_names INTO v_name;
+    EXIT WHEN c_names%NOTFOUND;
+
+    v_flag := 'Y';
+    FOR i IN 1 .. LENGTH(v_name) / 2 LOOP
+      IF SUBSTR(LOWER(v_name), i, 1) <>
+         SUBSTR(LOWER(v_name), LENGTH(v_name) - i + 1, 1) THEN
+        v_flag := 'N';
+        EXIT;
+      END IF;
+    END LOOP;
+
+    IF v_flag = 'Y' THEN
+      DBMS_OUTPUT.PUT_LINE(v_name || ' is a palindrome');
+    END IF;
+  END LOOP;
+  CLOSE c_names;
+END;
+/
+\end{sqlcode}
+Only half the string is compared, because checking $i$ and $n-i+1$ covers both ends. Saying that in the exam is worth a mark.
+\end{solbox}
+
+\begin{rememberbox}
+\textbf{When to use a cursor}: when the action per row cannot be expressed as a single SQL statement --- calling a procedure, writing to a file, sending mail, or comparing a row with another row in a way a self-join cannot express. If a plain SQL statement can do it, a cursor is the wrong tool and is far slower.
+\end{rememberbox}
+
+\section{Stored procedures and functions}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.14\textwidth} X X}
+\toprule & Procedure & Function\\
+\midrule
+Returns & Zero or more OUT parameters & Exactly one value, via RETURN\\
+Called from & PL/SQL, or \sq{EXEC} & Inside a SQL statement too\\
+Use for & Actions, multi-step operations & Computation, reusable expressions\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{sqlcode}
+CREATE OR REPLACE PROCEDURE give_raise (p_empno IN NUMBER, p_pct IN NUMBER) IS
+BEGIN
+  UPDATE employee
+  SET    salary = salary * (1 + p_pct/100)
+  WHERE  empno = p_empno;
+  IF SQL%ROWCOUNT = 0 THEN
+    RAISE_APPLICATION_ERROR(-20001, 'No such employee');
+  END IF;
+  COMMIT;
+END;
+/
+
+CREATE OR REPLACE FUNCTION annual_salary (p_empno IN NUMBER) RETURN NUMBER IS
+  v_sal NUMBER;
+BEGIN
+  SELECT salary * 12 INTO v_sal FROM employee WHERE empno = p_empno;
+  RETURN v_sal;
+END;
+/
+
+-- the function can be used in a query; the procedure cannot
+SELECT ename, annual_salary(empno) FROM employee;
+\end{sqlcode}
+
+\section{Triggers}
+
+\begin{pyqbox}
+\textbf{Oct 2026 CAE-II Q1B.} Analyse the different types of database triggers based on timing and triggering events. Illustrate BEFORE, AFTER, INSERT, UPDATE and DELETE triggers with examples. \mkmarks{10}
+
+\textbf{Nov 2024 Q16(a).} Write a code in PL/SQL to create a trigger that prevents updates on a certain column during specific hours of the day. \mkmarks{9}
+\end{pyqbox}
+
+A \textbf{trigger} is a PL/SQL block that fires automatically in response to a data change. It is the only way to enforce a rule that the declarative constraints cannot express.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} X X}
+\toprule Axis & Option & Meaning\\
+\midrule
+Timing & BEFORE & Runs before the row changes; can validate, or modify \sq{:NEW} values.\\
+ & AFTER & Runs after the change; sees the final values. Used for auditing and cascading actions.\\
+ & INSTEAD OF & Replaces the operation entirely. The only way to make a view updatable.\\
+Event & INSERT / UPDATE / DELETE & Also \sq{UPDATE OF col} to fire only for one column.\\
+Level & Row (\sq{FOR EACH ROW}) & Fires once per affected row; gives access to \sq{:OLD} and \sq{:NEW}.\\
+ & Statement & Fires once per statement, however many rows it touched; no \sq{:OLD}/\sq{:NEW}.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{solbox}
+\textbf{The Nov 2024 Q16(a) trigger: block updates during office hours.}
+\begin{sqlcode}
+CREATE OR REPLACE TRIGGER trg_block_salary_update
+BEFORE UPDATE OF salary ON employee
+FOR EACH ROW
+BEGIN
+  IF TO_CHAR(SYSDATE, 'HH24') BETWEEN '10' AND '18' THEN
+    RAISE_APPLICATION_ERROR(-20001,
+      'Salary cannot be changed between 10:00 and 18:00');
+  END IF;
+END;
+/
+\end{sqlcode}
+Three details carry the marks: \sq{BEFORE UPDATE OF salary} so it only fires for that column, \sq{FOR EACH ROW} so it checks every row, and \sq{RAISE\_APPLICATION\_ERROR} which aborts the statement with your message. Returning \sq{FALSE} from a BEFORE trigger also cancels the operation in some engines, but the error is clearer.
+
+\textbf{An AFTER INSERT trigger, for auditing.}
+\begin{sqlcode}
+CREATE OR REPLACE TRIGGER trg_order_audit
+AFTER INSERT ON orders
+FOR EACH ROW
+BEGIN
+  INSERT INTO order_audit (order_id, cust_id, amount, created_at)
+  VALUES (:NEW.order_id, :NEW.cust_id, :NEW.amount, SYSDATE);
+END;
+/
+\end{sqlcode}
+
+\textbf{A BEFORE INSERT trigger that supplies a value.} This is what \sq{:NEW} is really for --- modifying the row about to be written:
+\begin{sqlcode}
+CREATE OR REPLACE TRIGGER trg_upper_name
+BEFORE INSERT OR UPDATE ON customers
+FOR EACH ROW
+BEGIN
+  :NEW.cust_name := UPPER(:NEW.cust_name);
+END;
+/
+\end{sqlcode}
+\end{solbox}
+
+\begin{dangerbox}
+\textbf{\sq{:OLD} and \sq{:NEW} exist only in row-level triggers}, and their availability depends on the event: INSERT has \sq{:NEW} only, DELETE has \sq{:OLD} only, UPDATE has both. A statement-level trigger that mentions \sq{:NEW} is a compile error, and this is the single most common trigger mistake in the lab.
+\end{dangerbox}
+
+\textbf{DDL triggers} fire on CREATE, ALTER or DROP rather than on data. They are used to block schema changes in production, to log who changed what, or to record object creation. \textbf{Event triggers} in PostgreSQL are the same idea at the database level, firing on DDL events for auditing or enforcing policy.
+
+\textbf{When \emph{not} to use a trigger.} Triggers are invisible control flow: a developer who inserts a row has no way to know a trigger fired. They make debugging hard, they can cascade unpredictably, and they are easy to disable by mistake during a bulk load. Use a declarative constraint when one exists; use a trigger only when the rule spans rows or requires procedural logic.
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Joins (10 marks).} The need (two paragraphs), the family table, then three examples: inner, left outer, self. Name the failure mode of the inner join --- rows disappear --- because that is what shows you understand why outer joins exist.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Subquery types (9 marks).} Classify on three axes, then one code example per class: scalar, multi-row with IN, ANY versus ALL, correlated EXISTS, and NOT EXISTS. The ANY/ALL decoding is worth a mark on its own.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Triggers (10 marks).} Table of timing (BEFORE, AFTER, INSTEAD OF) crossed with level (row, statement), then the three event types, then two complete examples: a validating BEFORE trigger and an auditing AFTER trigger. Mention \sq{:NEW}/\sq{:OLD} availability per event.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Cursor program (9 marks).} DECLARE, OPEN, FETCH, test \sq{\%NOTFOUND}, CLOSE. Comment each step. If the task is a filter (palindrome, odd number), keep it inside the loop; if it can be a WHERE clause, use the WHERE clause and say why.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item Why does normalisation create the need for joins?
+\item Differentiate inner join and left outer join.
+\item When would you use a self join? Give one example.
+\item What is a Cartesian product and what causes it accidentally?
+\item Differentiate \sq{IN} and \sq{=} with a subquery.
+\item What does \sq{> ALL} mean in terms of MAX?
+\item How does a correlated subquery differ from a non-correlated one?
+\item Name four features that make a view non-updatable.
+\item What does \sq{WITH CHECK OPTION} do?
+\item Differentiate COMMIT, ROLLBACK and SAVEPOINT.
+\item Which of the four implicit cursor attributes reports the row count?
+\item List the five steps of an explicit cursor.
+\item Differentiate a procedure and a function.
+\item Differentiate row-level and statement-level triggers.
+\item Which trigger event has only \sq{:OLD}?
+\item What does an INSTEAD OF trigger do?
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item Each fact is stored once, so answering a question about two facts means combining two tables.
+\item Inner returns only matching pairs; left outer returns all left rows, with NULLs where there is no match.
+\item Joining a table to itself with two aliases, e.g.\ employees earning more than their manager.
+\item Every pairing of rows, $m \times n$; caused by omitting a join predicate in \sq{FROM a, b}.
+\item \sq{IN} accepts a multi-row subquery; \sq{=} requires exactly one row.
+\item Greater than every value, i.e.\ greater than MAX.
+\item Correlated references the outer query and is evaluated per outer row; non-correlated runs once.
+\item Aggregates, GROUP BY, DISTINCT, set operations (also joins in many engines).
+\item Rejects changes through the view that would make the row invisible to it.
+\item COMMIT makes changes permanent; ROLLBACK undoes to the last commit; SAVEPOINT marks an intermediate point to roll back to.
+\item \sq{SQL\%ROWCOUNT}.
+\item DECLARE, OPEN, FETCH, test \%NOTFOUND, CLOSE.
+\item A function returns one value and can be used inside SQL; a procedure performs actions and returns nothing.
+\item Row-level fires once per affected row and has \sq{:OLD}/\sq{:NEW}; statement-level fires once per statement and has neither.
+\item DELETE has \sq{:OLD} only; INSERT has \sq{:NEW} only.
+\item It replaces the triggering operation, which is how a non-updatable view is made updatable.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{JOINS}\\
+inner = matches only\\
+left outer = all left, NULL right\\
+self = two aliases\\
+cross = no predicate = $m \times n$\\
+$n$ tables need $n-1$ conditions\\[5pt]
+\textbf{SUBQUERIES}\\
+scalar vs multi-row\\
+non-correlated once; correlated per row\\
+IN, ANY (= MIN), ALL (= MAX)\\
+EXISTS / NOT EXISTS for ``has one''\\[5pt]
+\textbf{VIEWS}\\
+stored query, no data of its own\\
+simple vs complex vs materialised\\
+not updatable: aggregate, DISTINCT,\\
+GROUP BY, set ops, many joins\\
+WITH CHECK OPTION = row must stay visible\\[5pt]
+\textbf{TCL}\\
+COMMIT, ROLLBACK, SAVEPOINT\\
+DDL auto-commits, DML does not\\[5pt]
+\textbf{DCL}\\
+GRANT / REVOKE\\
+object vs system privileges\\
+WITH GRANT OPTION cascades\\[5pt]
+\textbf{CURSORS}\\
+implicit: SQL\%ROWCOUNT, \%FOUND,\\
+\%NOTFOUND, \%ISOPEN\\
+explicit: DECLARE, OPEN, FETCH,\\
+exit on \%NOTFOUND, CLOSE\\[5pt]
+\textbf{TRIGGERS}\\
+BEFORE validates, AFTER audits,\\
+INSTEAD OF makes views writable\\
+row vs statement\\
+:NEW on insert, :OLD on delete,\\
+both on update\\[5pt]
+\textbf{TRAPS}\\
+missing join condition makes a cross product\\
+$>$ ANY is MIN, $>$ ALL is MAX\\
+:NEW does not exist in statement triggers
+\end{multicols}
+
+\vfill
+\begin{center}\textit{Five templates cover every PL/SQL question we have: implicit cursor, explicit cursor, procedure, function, and the BEFORE/FOR EACH ROW trigger. Learn them literally, then adapt the condition.}\end{center}
+
+\end{document}

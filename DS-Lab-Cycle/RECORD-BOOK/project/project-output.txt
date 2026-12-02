@@ -1,0 +1,37 @@
+===== STUDENT RECORD SYSTEM =====
+1. Add Student Record
+2. Display Student Records
+3. Save Records to File
+4. Read Records from File
+5. Update Student Record
+6. Delete Student Record
+7. Sort Student Records
+8. Exit
+Enter your choice: 1
+
+Enter Roll Number: 101
+Enter Name: Rahul
+Enter marks of subject 1: 85
+Enter marks of subject 2: 90
+Enter marks of subject 3: 78
+Enter marks of subject 4: 88
+Enter marks of subject 5: 92
+
+Student record added successfully!
+
+Enter your choice: 2
+
+Roll Number: 101
+Name: Rahul
+Subject 1: 85.00
+Subject 2: 90.00
+Subject 3: 78.00
+Subject 4: 88.00
+Subject 5: 92.00
+----------------------
+
+Enter your choice: 3
+Records saved to file successfully!
+
+Enter your choice: 8
+Exiting program. Goodbye!

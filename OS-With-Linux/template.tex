@@ -1,0 +1,840 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.72in]{geometry}
+\usepackage{libertinus}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tcolorbox}
+\usepackage{hyperref}
+\usepackage{multicol}
+\usepackage{parskip}
+
+\definecolor{navy}{HTML}{183153}
+\definecolor{blue}{HTML}{2563EB}
+\definecolor{green}{HTML}{166534}
+\definecolor{red}{HTML}{B91C1C}
+\definecolor{gold}{HTML}{92400E}
+\definecolor{lightblue}{HTML}{EFF6FF}
+\definecolor{lightgreen}{HTML}{F0FDF4}
+\definecolor{lightred}{HTML}{FEF2F2}
+\definecolor{lightgold}{HTML}{FFFBEB}
+
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Operating Systems -- Module 1}
+\rhead{Exam Study Notes}
+\cfoot{\thepage}
+
+\titleformat{\section}{\Large\bfseries\color{navy}}{}{0pt}{}
+\titleformat{\subsection}{\large\bfseries\color{navy}}{}{0pt}{}
+\titleformat{\subsubsection}{
+\normalsize\bfseries\color{blue}}{}{0pt}{}
+
+\setlist[itemize]{leftmargin=*,nosep}
+\setlist[enumerate]{leftmargin=*,nosep}
+
+
+\newtcolorbox{exambox}{colback=lightblue,colframe=blue,title=Exam Focus,fonttitle=\bfseries}
+
+\newtcolorbox{rememberbox}{colback=lightgold,colframe=gold,title=Remember,fonttitle=\bfseries}
+
+\newtcolorbox{dangerbox}{colback=lightred,colframe=red,title=Do Not Confuse,fonttitle=\bfseries}
+
+\newtcolorbox{answerbox}{colback=lightgreen,colframe=green,title=Answer Skeleton,fonttitle=\bfseries}
+
+
+\newcommand{\mkmarks}[1]{\hfill\textbf{[#1 marks]}}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\begin{document}
+
+\begin{center}
+{\Huge\bfseries\color{navy} Operating Systems with Linux}\\[4pt]
+{\LARGE\bfseries Module 1 -- Exam Study Notes}\\[8pt]
+{\large High-yield notes, comparisons, diagrams, and question bank}\\[10pt]
+\rule{0.85\textwidth}{0.6pt}
+\end{center}
+
+\begin{exambox}
+\textbf{Exam strategy.} Module 1 contributes only two questions in the stated paper pattern, with a maximum of one 10-mark question. Therefore, the goal is not to memorize every sentence. Prioritize definitions, mechanisms, comparisons, diagrams, and answer structures that can be expanded into 5--10 marks.
+\end{exambox}
+
+\tableofcontents
+
+\newpage
+
+\section{1. Operating System Fundamentals}
+
+\subsection{1.1 What is an Operating System?}
+An Operating System (OS) is the software layer that acts as an interface between users/applications and computer hardware. The kernel is the part of the OS that runs continuously and manages hardware and system resources.
+
+\begin{center}
+\begin{tabular}{c}
+\textbf{Users / Applications}\\
+$\downarrow$\\
+\textbf{Operating System / Kernel}\\
+$\downarrow$\\
+\textbf{Hardware: CPU, Memory, I/O Devices}
+\end{tabular}
+\end{center}
+
+\subsection{1.2 Main Objectives of an OS}
+\begin{enumerate}
+    \item \textbf{Convenience} -- make the computer system easier to use.
+    \item \textbf{Efficiency} -- use system resources efficiently.
+    \item \textbf{Evolvability} -- support testing, development, and addition of new components.
+\end{enumerate}
+
+\subsection{1.3 OS as an Extended Machine}
+The OS hides complicated hardware details and presents simpler abstractions to users and applications.
+
+\textbf{Example: disk access}
+\begin{itemize}
+    \item Without an OS, low-level disk handling can involve block addresses, sector calculations, and physical layout details.
+    \item With an OS, a user/application can work with a logical file name and location instead of directly manipulating the physical disk.
+\end{itemize}
+
+\begin{rememberbox}
+Think: \textbf{Extended Machine = Abstraction}. The OS hides hardware complexity and gives the user a convenient, higher-level interface.
+\end{rememberbox}
+
+\subsection{1.4 OS as a Resource Manager}
+The OS manages competing demands for CPU, memory, storage, and I/O resources.
+\begin{itemize}
+    \item Keeps track of allocated resources.
+    \item Grants resource requests when resources are available.
+    \item Accounts for resource usage.
+    \item Resolves conflicts between programs/users.
+\end{itemize}
+
+\subsection{1.5 Resource Multiplexing}
+\begin{center}
+\begin{tabularx}{0.95\textwidth}{>{\bfseries}p{0.23\textwidth} X X}
+\toprule
+Type & Meaning & Typical example \\
+\midrule
+Time multiplexing & A resource is shared turn-by-turn over time. & CPU scheduling: P1, then P2, then P3. \\
+Space multiplexing & A resource is divided into portions that can be assigned simultaneously. & Main memory or disk storage divided among users/processes. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{1.6 OS from Two Viewpoints}
+\textbf{User viewpoint:} depends on environment. Stand-alone systems emphasize ease of use; networked systems emphasize resource utilization; handheld systems emphasize individual usability; embedded systems emphasize reliable operation with little/no user intervention.
+
+\textbf{System viewpoint:} the OS has two primary roles:
+\begin{enumerate}
+    \item \textbf{Resource allocator} -- manages CPU time, memory and I/O resources and aims for efficient/fair distribution.
+    \item \textbf{Control program} -- manages user programs, controls I/O, prevents errors and improper system use.
+\end{enumerate}
+
+\begin{exambox}
+\textbf{Likely 5-mark question:} Explain the objectives of an operating system and describe the OS as an extended machine and resource manager.
+\end{exambox}
+
+\section{2. Evolution of Operating Systems}
+
+\subsection{2.1 The Evolution Chain}
+\begin{center}
+\fbox{Serial} $\rightarrow$ \fbox{Batch} $\rightarrow$ \fbox{Multiprogramming} $\rightarrow$ \fbox{Time-sharing}
+\end{center}
+
+\begin{rememberbox}
+The evolution is driven by problems: \textbf{wasted machine time} $\rightarrow$ \textbf{automation} $\rightarrow$ \textbf{CPU idle during I/O} $\rightarrow$ \textbf{need for interactive multi-user computing}.
+\end{rememberbox}
+
+\subsection{2.2 Serial Processing}
+\textbf{Period:} late 1940s--mid 1950s.
+\begin{itemize}
+    \item No operating systems existed.
+    \item Programmers interacted directly with hardware.
+    \item Programs were written in machine language.
+    \item Input used punched cards; output used line printers.
+    \item Users reserved machine time and accessed the computer sequentially.
+    \item Output could take minutes, hours, or days.
+\end{itemize}
+\textbf{Main problem:} very poor utilization. If a programmer finished early, the reserved machine time could remain unused.
+
+\subsubsection{System software improvements}
+Later tools included language translators, loaders, linkers, debuggers, library routines, and I/O routines. They made serial processing more efficient but did not solve the fundamental resource-utilization problem.
+
+\subsection{2.3 Batch Processing}
+\textbf{Core idea:} group similar jobs into batches and execute them automatically one after another.
+\begin{enumerate}
+    \item Users submit jobs to an operator.
+    \item Similar jobs are grouped into a batch.
+    \item The OS loads and executes jobs sequentially.
+    \item After one job finishes, the next begins automatically.
+\end{enumerate}
+
+\textbf{Advantages:}
+\begin{itemize}
+    \item Reduced manual intervention.
+    \item Better utilization than serial processing.
+    \item Suitable for repetitive and large data-processing tasks.
+\end{itemize}
+\textbf{Limitations:}
+\begin{itemize}
+    \item No interaction while a job executes.
+    \item Long turnaround time.
+    \item Debugging is difficult.
+\end{itemize}
+
+\subsection{2.4 SPOOLing}
+SPOOL stands for \textbf{Simultaneous Peripheral Operation Online}. It addresses the speed mismatch between a fast CPU and slower I/O devices.
+
+\begin{center}
+\texttt{Input/cards $\rightarrow$ tape/disk $\rightarrow$ CPU $\rightarrow$ tape/disk $\rightarrow$ printer/output}
+\end{center}
+
+\textbf{Idea:} jobs are copied to faster intermediate storage, allowing the CPU to work without waiting directly for slow peripherals. Later, output can be sent from storage to the printer.
+
+\subsection{2.5 Multiprogramming}
+\textbf{Core idea:} keep multiple jobs in main memory simultaneously. When one job waits for I/O, the CPU executes another ready job.
+
+\begin{center}
+\begin{tabular}{c}
+\textbf{Main Memory}\\\hline
+OS Kernel\\
+Job P1\\
+Job P2\\
+Job P3\\
+Free Memory
+\end{tabular}
+\end{center}
+
+\textbf{Example:}
+\begin{verbatim}
+P1: CPU -> I/O wait -> CPU
+P2:          CPU -> I/O wait -> CPU
+\end{verbatim}
+When P1 performs I/O, P2 can use the CPU. The objective is to keep the CPU busy whenever a ready job exists.
+
+\textbf{Important terms:}
+\begin{itemize}
+    \item \textbf{Degree of multiprogramming:} number of jobs competing for resources / residing for execution in the system.
+    \item \textbf{Job scheduling:} OS decides which job should be loaded into memory.
+    \item \textbf{CPU scheduling:} OS chooses which ready job receives the CPU.
+    \item \textbf{Memory management:} OS manages memory partitions/space for multiple jobs.
+\end{itemize}
+
+\subsection{2.6 Time-sharing}
+Time-sharing is an extension of multiprogramming in which multiple users interact with the system simultaneously. CPU time is divided into small time slots/time slices, and the CPU switches rapidly between users/processes.
+
+\begin{center}
+\texttt{Time $\rightarrow$ P1 | P2 | P3 | P1 | P2 | P3 | ...}
+\end{center}
+
+\textbf{Result:} each user gets the impression of having a dedicated computer while the system is actually sharing resources.
+
+\textbf{Advantages:} fast response, multiple users, interactive computing, efficient CPU use, easier development/debugging.\\
+\textbf{Limitations:} greater complexity, security/data-protection challenges, possible performance degradation with many users, and need for sophisticated scheduling.
+
+\subsection{2.7 Evolution Comparison}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} X X X X}
+\toprule
+ & Serial & Batch & Multiprogramming & Time-sharing \\
+\midrule
+Users/jobs & Single/sequential users & Multiple jobs & Multiple jobs & Multiple users/processes \\
+Execution & One at a time & Sequential batch jobs & Jobs interleaved around I/O waits & Rapid CPU switching/time slices \\
+Interaction & None/very limited & None during execution & Generally non-interactive & Interactive \\
+Main goal & Basic execution & Automation & CPU/resource utilization & Fast interactive response \\
+CPU utilization & Low & Better than serial & High & Very high \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{3. Types of Operating Systems}
+
+\subsection{3.1 Batch Operating System}
+Processes groups of jobs without user interaction during execution. Similar jobs are collected and executed automatically one after another.
+
+\subsection{3.2 Time-Sharing Operating System}
+Allows multiple users/processes to share CPU time using small time slices. Rapid switching creates interactive, simultaneous use.
+
+\subsection{3.3 Real-Time Operating System (RTOS)}
+An RTOS is designed to provide responses within strict time constraints. Correctness depends not only on the result but also on when the result is produced.
+
+\textbf{How it works:} tasks are assigned priorities; critical tasks receive immediate CPU access; predictable response times are a key requirement.
+
+\paragraph{Hard real-time}
+Missing a deadline is unacceptable. Examples in the study material include aircraft control, medical life-support, and nuclear power plant controls.
+
+\paragraph{Soft real-time}
+Deadlines are important, but occasional misses are acceptable. Examples include video streaming, online gaming, and multimedia applications.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X X}
+\toprule
+Feature & Hard RTOS & Soft RTOS \\
+\midrule
+Deadline & Strict and mandatory & Flexible/desirable; occasional misses tolerated \\
+Miss consequence & Safety risk/catastrophic consequence possible & Reduced performance/quality; system continues \\
+Response & Guaranteed and predictable & Fast but not always guaranteed \\
+Scheduling & Deterministic & Best-effort \\
+Application & Safety/mission-critical & Multimedia/commercial \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{3.4 Multiprogramming OS}
+Allows multiple programs to reside in main memory simultaneously and share the CPU. When one program waits for I/O, another ready program gets the CPU.
+
+\begin{dangerbox}
+\textbf{Multiprogramming is not the same as parallel execution.} The core idea in the material is concurrent/interleaved execution: the CPU switches among jobs so that it is not idle during I/O waits.
+\end{dangerbox}
+
+\subsection{3.5 Batch vs Multiprogramming}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X X}
+\toprule
+Feature & Batch OS & Multiprogramming OS \\
+\midrule
+Jobs in memory & One job at a time in the basic model & Multiple jobs simultaneously \\
+CPU during I/O & May remain idle & Executes another ready job \\
+Utilization & Lower & Higher \\
+Memory management & Simpler & More sophisticated \\
+Scheduling & Sequential/FCFS in the material & More sophisticated scheduling needed \\
+Concurrency control & Simpler & More protection/concurrency control needed \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{4. Operating System Components and Services}
+
+\subsection{4.1 Process Management}
+A \textbf{process} is a program under execution/an executing set of machine instructions. A program is passive; a process is active.
+
+OS process-management responsibilities include:
+\begin{itemize}
+    \item create and delete user/system processes;
+    \item suspend and resume processes;
+    \item provide mechanisms for process communication;
+    \item provide mechanisms for dealing with deadlock.
+\end{itemize}
+
+\subsection{4.2 Memory Management}
+Main memory holds instructions/data currently needed by the CPU and is directly accessible to the CPU. In multiprogramming, several programs reside in memory simultaneously.
+
+Responsibilities:
+\begin{itemize}
+    \item allocate and deallocate memory;
+    \item decide which ready process receives available memory;
+    \item track which portions of memory are allocated and to which processes.
+\end{itemize}
+
+\subsection{4.3 Disk Management}
+Secondary storage provides persistent storage because main-memory contents are lost when power is removed.
+\begin{itemize}
+    \item allocate disk space;
+    \item manage free disk space;
+    \item perform disk scheduling.
+\end{itemize}
+
+\subsection{4.4 File Management}
+The OS provides a logical storage abstraction called a \textbf{file} and hides physical storage details.
+\begin{itemize}
+    \item create/delete files and directories;
+    \item map files onto secondary storage;
+    \item back up files to stable storage;
+    \item provide operations for manipulating file/directory contents.
+\end{itemize}
+
+Common file operations include create, delete, read, write, open, seek, rename, append, and close.
+
+\subsection{4.5 I/O Management}
+The OS controls I/O devices and provides a device-independent interface. Device-driver modules hide device-specific details and present a uniform access interface.
+
+\subsection{4.6 Protection and Security}
+\textbf{Protection} controls which processes/programs/users may access system resources.\\
+\textbf{Security} protects the system against unauthorized access and attacks. Authentication such as username/password is one security mechanism.
+
+\subsection{4.7 Other OS Services}
+\begin{enumerate}
+    \item User interface (CLI, batch interface, GUI)
+    \item Program execution
+    \item I/O operations
+    \item File-system manipulation
+    \item Communication
+    \item Error detection
+    \item Resource allocation
+    \item Protection and security
+    \item Accounting
+\end{enumerate}
+
+\begin{exambox}
+\textbf{Likely 10-mark question:} Explain the major components/services of an operating system. For each, give its purpose and major responsibilities. A strong answer should cover process, memory, disk, file, I/O, protection/security, and OS services.
+\end{exambox}
+
+\section{5. Operating System Structures}
+
+Different OS designs organize components differently. The purpose of structure is to make the large OS manageable by dividing it into components with defined functions and interfaces.
+
+\subsection{5.1 Monolithic Architecture}
+In a monolithic design, major OS components operate closely together, traditionally in a single large kernel/address space.
+
+\textbf{Advantages:}
+\begin{itemize}
+    \item High performance because components communicate directly within the kernel.
+    \item Provides functions such as CPU scheduling, memory management, and file management through system calls.
+    \item Simple single-binary organization in the model presented in the material.
+\end{itemize}
+\textbf{Disadvantages:}
+\begin{itemize}
+    \item Components are interdependent.
+    \item Failure of a component can affect the whole system.
+    \item Adding functionality can require changes to the OS.
+\end{itemize}
+
+\subsection{5.2 Layered Structure}
+The OS is divided into layers. Each layer uses services of lower layers and provides services to higher layers.
+
+\begin{center}
+\fbox{User programs}\par\vspace{2pt}
+$\downarrow$\par\vspace{2pt}
+\fbox{Higher OS services}\par\vspace{2pt}
+$\downarrow$\par\vspace{2pt}
+\fbox{Process / Memory / File / I/O layers}\par\vspace{2pt}
+$\downarrow$\par\vspace{2pt}
+\fbox{Hardware}
+\end{center}
+
+\textbf{Core idea:} modular organization through clear layer boundaries.\\
+\textbf{Exam point:} mention easier organization/debugging and the overhead/rigidity that can result from strict layer boundaries if asked for advantages/disadvantages.
+
+\subsection{5.3 Microkernel}
+A microkernel keeps only essential mechanisms in the kernel and moves many services into user-space processes. The approach aims for modularity, isolation, and easier extension.
+
+\textbf{Exam comparison:}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.2\textwidth} X X}
+\toprule
+Feature & Monolithic & Microkernel \\
+\midrule
+Kernel size & Large & Small/minimal \\
+Services & Many OS services in kernel space & Many services moved to user space \\
+Isolation & Lower between kernel components & Better isolation between service processes \\
+Performance & Generally faster direct communication & IPC overhead may reduce performance \\
+Modularity & Lower & Higher \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{6. Linux as the Case Study}
+
+\subsection{6.1 What is Linux?}
+The study material describes Linux as a UNIX-like operating system built around the Linux kernel. The kernel manages hardware and resources; a complete Linux distribution combines the kernel with supporting software, libraries, and utilities.
+
+\subsection{6.2 Linux History}
+The material states that Linus Torvalds designed the free and open-source Linux kernel in 1991, inspired by UNIX and MINIX. The kernel subsequently became the basis for complete Linux distributions supported by open-source software.
+
+\subsection{6.3 Linux Distribution}
+A Linux distribution is a complete Linux-based operating system consisting of the Linux kernel plus supporting libraries and software. Examples listed in the material include Ubuntu, Debian, Fedora, Linux Mint, Manjaro, openSUSE, and others.
+
+\begin{rememberbox}
+\textbf{Linux kernel $
+eq$ complete distribution.}\\
+Kernel = core that manages hardware/resources.\\
+Distribution = kernel + libraries + utilities + other software needed for a usable system.
+\end{rememberbox}
+
+\subsection{6.4 Linux Architecture / Layers}
+\begin{center}
+\begin{tabular}{c}
+\fbox{Applications}\\
+$\downarrow$\\
+\fbox{Shell + System Utilities}\\
+$\downarrow$\\
+\fbox{System Libraries}\\
+$\downarrow$\\
+\fbox{Linux Kernel}\\
+$\downarrow$\\
+\fbox{Hardware}
+\end{tabular}
+\end{center}
+
+\textbf{Hardware:} CPU, RAM, storage, and I/O devices.\\
+\textbf{Kernel:} core; manages memory, resources, devices, processes, application interaction, and security.\\
+\textbf{System libraries:} reusable code that provides standardized interfaces for applications to interact with system functionality.\\
+\textbf{Shell:} user interface that interprets commands and forwards requests toward the kernel.\\
+\textbf{System utilities:} programs for administration, configuration, software installation, networking, monitoring, users, permissions, and related tasks.
+
+\subsection{6.5 Linux Usage}
+The material highlights servers/hosting, development, desktop use, cybersecurity, embedded systems, supercomputers, and education.
+
+\section{7. Linux Shell and Processes}
+
+\subsection{7.1 Shell}
+The shell is a user interface for Linux. It accepts commands, interprets them, and executes the requested operations. Examples of common shell commands in the study material include:\\
+\cmd{ls} -- list directory contents; \quad \cmd{cd} -- change directory; \quad \cmd{pwd} -- print current path.\\
+\cmd{cp} -- copy; \quad \cmd{mv} -- move; \quad \cmd{rm} -- remove.\\
+\cmd{free} -- memory usage; \quad \cmd{df} -- disk usage; \quad \cmd{top} -- process monitoring.
+
+\subsection{7.2 Process in Linux}
+A Linux process is a running instance of a program. Each process has a unique Process ID (PID).
+
+\textbf{Foreground process:} interactive, normally receives keyboard input and sends output to the screen.\\
+\textbf{Background process:} runs without requiring direct user input and allows other processes to continue.
+
+\subsection{7.3 Basic Process Commands}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\ttfamily}p{0.22\textwidth} X}
+\toprule
+\rmfamily Command & Purpose \\
+\midrule
+\cmd{ps -e} & View running processes. \\
+\cmd{ps -ef} & View detailed process information. \\
+\cmd{top} & Dynamic real-time process view. \\
+\cmd{sleep 100 \&} & Start a command in the background. \\
+\cmd{kill PID} & Send a termination signal to a process. \\
+\cmd{kill -9 PID} & Forcefully terminate a process using SIGKILL. \\
+\cmd{nice -n 5 sleep 100} & Start a process with a specified nice value. \\
+\cmd{renice 10 PID} & Change the nice value/priority of an existing process. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{7.4 Special Process Types}
+\textbf{Daemon:} background process that starts at system startup and runs continuously, often providing services to other processes.\\
+\textbf{Zombie:} process that has completed execution but still has an entry in the process table.\\
+\textbf{Orphan:} child process whose parent has terminated; the material states that the init process adopts it.
+
+\section{8. Parent and Child Processes}
+
+A process can create another process, forming a parent-child relationship. In the material, this is achieved using the \cmd{fork()} system/library call.
+
+\begin{center}
+\texttt{Parent Process}\
+$\downarrow$ \cmd{fork()}\
+\begin{tabular}{cc}
+$\swarrow$ & $\searrow$\\
+Parent & Child
+\end{tabular}
+\end{center}
+
+\subsection{8.1 fork() Return Values}
+On successful \cmd{fork()}:
+\begin{itemize}
+    \item Parent receives the child's PID.
+    \item Child receives return value \textbf{0}.
+\end{itemize}
+On failure:
+\begin{itemize}
+    \item Parent receives \textbf{-1}.
+    \item No child is created.
+\end{itemize}
+
+\subsection{8.2 Parent vs Child}
+\begin{itemize}
+    \item A parent can have multiple child processes.
+    \item A child has one parent process.
+    \item A child is initially created as a copy of the parent and inherits most attributes.
+    \item Parent-child processes allow concurrent execution of related tasks.
+\end{itemize}
+
+\begin{exambox}
+\textbf{Very likely short/long question:} Explain parent and child processes in Linux. Describe \cmd{fork()} and its return values on success and failure.
+\end{exambox}
+
+\section{9. Process States and PCB}
+
+\subsection{9.1 Five Basic Process States}
+\begin{center}
+\fbox{New} $\rightarrow$ \fbox{Ready} $\rightarrow$ \fbox{Running} $\rightarrow$ \fbox{Terminated}
+\end{center}
+\begin{center}
+\fbox{Running} $\rightarrow$ \fbox{Blocked/Waiting} $\rightarrow$ \fbox{Ready}
+\end{center}
+
+\textbf{New:} process is being created.\\
+\textbf{Ready:} process is prepared to execute and waiting for CPU allocation.\\
+\textbf{Running:} instructions are currently being executed by the CPU.\\
+\textbf{Blocked:} process cannot continue until the required event/I/O completes.\\
+\textbf{Terminated:} process has finished execution.
+
+\subsection{9.2 Process Control Block (PCB)}
+A PCB stores important information required to manage a process. The material lists:
+\begin{enumerate}
+    \item Process state
+    \item Process number/PID
+    \item Program counter
+    \item Files and registers information
+    \item CPU information
+    \item Memory information
+\end{enumerate}
+
+\begin{rememberbox}
+\textbf{PCB = the OS's record of a process.} If asked ``What is a PCB?'', define it first, then list its contents, then explain that it enables the OS to manage and resume the process.
+\end{rememberbox}
+
+\section{10. Linux File Hierarchy Structure}
+
+The Filesystem Hierarchy Standard (FHS) defines directory structure and directory contents in Unix-like systems. In the material, everything is organized under the root directory \cmd{/}.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\ttfamily}p{0.16\textwidth} X}
+\toprule
+\rmfamily Directory & Exam meaning \\
+\midrule
+\cmd{/} & Root of the filesystem; all other directories branch from it. \cmd{/root} is the root user's home and is not the same as \cmd{/}. \\
+\cmd{/bin} & Essential user commands/binary executables. \\
+\cmd{/boot} & Files required for booting, including kernel/initrd and bootloader-related files such as GRUB configuration. \\
+\cmd{/dev} & Device files; interfaces representing devices such as disks and terminals. \\
+\cmd{/etc} & Host-specific/system-wide configuration files. \\
+\cmd{/home} & Home directories for regular users and their personal files/settings. \\
+\cmd{/lib} & Shared/dynamic libraries required by applications/system programs. \\
+\cmd{/media} & Mount locations commonly used for removable media. \\
+\cmd{/mnt} & Temporary mount point for filesystems/external drives. \\
+\cmd{/opt} & Add-on/third-party software and packages. \\
+\cmd{/proc} & Process/kernel information exposed as a virtual filesystem. \\
+\cmd{/sbin} & Essential system-administration binaries. \\
+\cmd{/srv} & Service-specific data, such as data served by servers. \\
+\cmd{/tmp} & Temporary files created by users/programs. \\
+\cmd{/usr} & Secondary hierarchy containing many user utilities, applications, libraries and documentation. \\
+\cmd{/var} & Variable data such as logs, caches, spools and other data that changes during system operation. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rememberbox}
+High-return directories to memorize first: \textbf{/, /bin, /boot, /dev, /etc, /home, /lib, /mnt, /opt, /proc, /sbin, /tmp, /usr, /var}. If time is short, learn the one-line purpose of each rather than memorizing examples.
+\end{rememberbox}
+
+\section{11. High-Yield Comparison Sheet}
+
+\subsection{11.1 Program vs Process}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.25\textwidth} X X}
+\toprule
+ & Program & Process \\
+\midrule
+Nature & Passive entity & Active entity \\
+Meaning & Set of instructions/code & Program currently executing \\
+State & No execution state by itself & Has a process state \\
+Resources & Does not represent allocated execution resources & Uses CPU, memory, files, I/O etc. \\
+Identity & No PID simply because it is code & Has a PID in Linux \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{11.2 Protection vs Security}
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.25\textwidth} X X}
+\toprule
+ & Protection & Security \\
+\midrule
+Focus & Controlled access to resources & Protection against unauthorized access/attacks \\
+Question & Who may access this resource? & How do we keep the system safe from unauthorized users/attacks? \\
+Example & Process allowed/denied access to memory/file & Authentication and defense against attacks \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{11.3 Kernel vs Shell vs System Library vs Utility}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.2\textwidth} X}
+\toprule
+Component & Role \\
+\midrule
+Kernel & Core; manages CPU/processes, memory, devices, resources and security. \\
+System library & Reusable code/interface used by applications to access system functionality. \\
+Shell & Command-oriented user interface that interprets commands and requests operations. \\
+System utility & Administrative/support programs for installation, networking, monitoring, users, permissions, etc. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{11.4 Time Multiplexing vs Space Multiplexing}
+\begin{center}
+\begin{tabularx}{0.85\textwidth}{>{\bfseries}p{0.25\textwidth} X X}
+\toprule
+ & Time & Space \\
+\midrule
+Sharing method & Turn-by-turn & Partition-by-partition \\
+Example & CPU & RAM/disk \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{12. 10-Mark Answer Templates}
+
+\subsection{Question A: Explain the evolution of operating systems. \mkmarks{10}}
+\begin{answerbox}
+Write in this order:
+\begin{enumerate}
+    \item Introduction: need for improving resource utilization and user productivity.
+    \item Serial processing -- definition, characteristics, problems.
+    \item Batch processing -- definition, operation, advantages/limitations.
+    \item SPOOLing -- CPU/I/O speed mismatch and solution.
+    \item Multiprogramming -- multiple jobs in memory; switch to another job during I/O.
+    \item Time-sharing -- extension of multiprogramming; time slices and interactive users.
+    \item Draw the evolution chain and finish with a comparison table.
+\end{enumerate}
+\end{answerbox}
+
+\subsection{Question B: Explain OS components/services. \mkmarks{10}}
+\begin{answerbox}
+Start with a definition of OS, then cover:
+\begin{enumerate}
+    \item Process management
+    \item Memory management
+    \item Disk management
+    \item File management
+    \item I/O management
+    \item Protection and security
+    \item User interface
+    \item Program execution
+    \item Communication
+    \item Error detection/resource allocation/accounting
+\end{enumerate}
+Give one or two responsibilities under each heading. Use a diagram showing OS between applications and hardware.
+\end{answerbox}
+
+\subsection{Question C: Explain Linux architecture and process management. \mkmarks{10}}
+\begin{answerbox}
+Possible structure:
+\begin{enumerate}
+    \item Define Linux and Linux distribution.
+    \item Draw: Applications $\rightarrow$ Shell/Utilities/Libraries $\rightarrow$ Kernel $\rightarrow$ Hardware.
+    \item Explain kernel, system libraries, shell and utilities.
+    \item Define process and PID.
+    \item Explain foreground/background processes.
+    \item Explain \cmd{fork()}, parent/child and return values.
+    \item List process states and PCB contents.
+    \item Mention commands such as \cmd{ps}, \cmd{top}, \cmd{kill} as Linux examples.
+\end{enumerate}
+\end{answerbox}
+
+\section{13. Question Bank}
+
+\subsection*{Definitions / 2--3 marks}
+\begin{enumerate}
+    \item Define an operating system.
+    \item What are the three objectives of an OS?
+    \item What is meant by OS as an extended machine?
+    \item What is resource multiplexing?
+    \item Distinguish time multiplexing and space multiplexing.
+    \item Define batch operating system.
+    \item What is SPOOLing?
+    \item Define multiprogramming.
+    \item Define time-sharing.
+    \item What is an RTOS?
+    \item Differentiate hard and soft real-time systems.
+    \item Define a process.
+    \item What is a PID?
+    \item What is a PCB?
+    \item What is \cmd{fork()}?
+    \item What are daemon, zombie and orphan processes?
+    \item What is a Linux distribution?
+    \item What is the role of the Linux kernel?
+    \item What is the shell?
+    \item What is the purpose of \cmd{/etc}, \cmd{/home}, \cmd{/boot}, and \cmd{/proc}?
+\end{enumerate}
+
+\subsection*{5-mark questions}
+\begin{enumerate}
+    \item Explain the OS as an extended machine and resource manager.
+    \item Explain the objectives and primary roles of an OS.
+    \item Explain serial, batch, multiprogramming and time-sharing systems.
+    \item Explain SPOOLing and the problem it solves.
+    \item Compare batch and multiprogramming operating systems.
+    \item Explain hard real-time and soft real-time systems.
+    \item Explain major OS system components.
+    \item Explain OS services.
+    \item Explain Linux architecture/layers.
+    \item Explain Linux processes and basic process-management commands.
+    \item Explain parent and child processes using \cmd{fork()}.
+    \item Explain the five basic process states and PCB.
+    \item Explain the Linux file hierarchy with important directories.
+\end{enumerate}
+
+\subsection*{10-mark questions}
+\begin{enumerate}
+    \item Explain the evolution of operating systems from serial processing to time-sharing, including SPOOLing and multiprogramming.
+    \item Explain the components and services of an operating system.
+    \item Explain different operating-system structures and compare their characteristics.
+    \item Explain Linux architecture and describe the role of kernel, system libraries, shell and system utilities.
+    \item Explain Linux process management, including process types, process states, PCB, parent/child processes and \cmd{fork()}.
+    \item Explain the Linux File Hierarchy Structure and the purpose of important directories.
+\end{enumerate}
+
+\section{14. Last-Minute Revision Page}
+
+\begin{multicols}{2}
+\textbf{OS}\
+Interface + resource manager + control program.
+
+\textbf{Objectives}\
+Convenience + Efficiency + Evolvability.
+
+\textbf{Multiplexing}\
+Time = turn-by-turn.\\
+Space = portions.
+
+\textbf{Evolution}\
+Serial $\rightarrow$ Batch $\rightarrow$ Multiprogramming $\rightarrow$ Time-sharing.
+
+\textbf{Batch}\
+Group jobs; sequential execution; no interaction.
+
+\textbf{SPOOL}\
+Use intermediate storage to reduce CPU waiting for slow I/O.
+
+\textbf{Multiprogramming}\
+Several jobs in memory; another runs during I/O wait.
+
+\textbf{Time-sharing}\
+Time slices + rapid switching + interactive users.
+
+\textbf{RTOS}\
+Correctness includes timing. Hard = deadline mandatory; Soft = occasional misses tolerated.
+
+\textbf{Process}\
+Program under execution; PID identifies it.
+
+\textbf{fork()}\
+Parent gets child PID; child gets 0; failure gives -1.
+
+\textbf{States}\
+New, Ready, Running, Blocked, Terminated.
+
+\textbf{PCB}\
+State, PID, PC, files/registers, CPU info, memory info.
+
+\textbf{Linux stack}\
+Applications $\rightarrow$ Shell/Libraries/Utilities $\rightarrow$ Kernel $\rightarrow$ Hardware.
+
+\textbf{Filesystem}\
+Everything starts at /; know /bin, /boot, /dev, /etc, /home, /lib, /mnt, /opt, /proc, /sbin, /tmp, /usr, /var.
+
+\textbf{Core commands}\
+\cmd{ls}, \cmd{cd}, \cmd{pwd}, \cmd{cp}, \cmd{mv}, \cmd{rm}, \cmd{ps}, \cmd{top}, \cmd{kill}, \cmd{free}, \cmd{df}.
+\end{multicols}
+
+\section*{Source Scope}
+These notes are consolidated from the seven Module 1 study files supplied for this session: Introduction to Operating Systems; Evolution of OS; Types of Operating Systems; Operating System Structures; Linux History/Linux Operating System Layers; Linux Shell and Processes/Parent--Child Processes; and Linux File Hierarchy Structure. Terminology and emphasis follow those materials.
+
+\vfill
+\begin{center}
+\textit{Study principle: understand the mechanism first, then memorize the exam wording.}
+\end{center}
+
+\end{document}

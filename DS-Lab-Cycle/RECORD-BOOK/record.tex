@@ -14,6 +14,7 @@
   ItalicFeatures={FakeSlant=0.18}
 ]
 \setmonofont{Liberation Mono}[Scale=0.92]
+\newfontfamily\frontfont{Caladea}
 
 \usepackage[a4paper,left=1in,right=1in,top=1in,bottom=1in]{geometry}
 \usepackage{tikz}
@@ -29,21 +30,27 @@
 \setlength{\parskip}{0pt}
 
 % ---------- Rajagiri crest on every page, washed out ----------
+\newif\ifcrestwatermark
+\crestwatermarktrue
 \AddToShipoutPictureBG{%
+  \ifcrestwatermark
   \begin{tikzpicture}[remember picture,overlay]
     \node at (current page.center)
       {\includegraphics[width=270pt]{assets/crest-faded.png}};
+  \end{tikzpicture}%
+  \fi
+  \begin{tikzpicture}[remember picture,overlay]
     \draw[line width=0.5pt]
-      ([xshift=0.9in,yshift=-0.9in]current page.north west)
+      ([xshift=0.28in,yshift=-0.28in]current page.north west)
       rectangle
-      ([xshift=-0.9in,yshift=0.9in]current page.south east);
+      ([xshift=-0.28in,yshift=0.28in]current page.south east);
   \end{tikzpicture}%
 }
 
 % ---------- page number ----------
 \AddToShipoutPictureFG{%
   \begin{tikzpicture}[remember picture,overlay]
-    \node[anchor=south, inner sep=0pt] at ([yshift=28pt]current page.south)
+    \node[anchor=south, inner sep=0pt] at ([yshift=36pt]current page.south)
       {\fontsize{10}{12}\selectfont\thepage};
   \end{tikzpicture}%
 }
@@ -106,6 +113,7 @@
 \begin{document}
 
 \pagenumbering{gobble}
+\input{pages/front}
 \input{pages/index}
 \input{pages/all}
 

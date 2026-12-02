@@ -13,8 +13,15 @@ from docx.shared import Cm, Inches, Pt, RGBColor
 
 AUTHOR = "Abhishek Vincent"
 ROLL = "03"
+SEMESTER = "FIRST SEMESTER"
+PROGRAMME = "MASTER OF COMPUTER APPLICATIONS"
+COURSE_CODE = "MCA102"
+COURSE = "DATA STRUCTURES USING C"
+YEAR = "2026 - 2028"
+REGISTER = ""
 
 BODY_FONT = "Blinker"
+FRONT_FONT = "Caladea"
 CODE_FONT = "Liberation Mono"
 
 PAGE_W = Cm(21.0)
@@ -95,7 +102,7 @@ def add_bookmark(paragraph, name, bookmark_id):
     body.append(end)
 
 
-def add_field(paragraph, instruction, cached, size=None, bold=None):
+def add_field(paragraph, instruction, cached, size=None, bold=None, font=None):
     run = paragraph.add_run()
     begin = OxmlElement("w:fldChar")
     begin.set(qn("w:fldCharType"), "begin")
@@ -116,19 +123,19 @@ def add_field(paragraph, instruction, cached, size=None, bold=None):
     for element in (begin, instr, separate, text, end):
         run._r.append(element)
 
-    set_run_font(run, BODY_FONT, size=size, bold=bold)
+    set_run_font(run, font or BODY_FONT, size=size, bold=bold)
     return run
 
 
 def page_borders(section):
     sect_pr = section._sectPr
     borders = OxmlElement("w:pgBorders")
-    borders.set(qn("w:offsetFrom"), "text")
+    borders.set(qn("w:offsetFrom"), "page")
     for edge in ("top", "left", "bottom", "right"):
         element = OxmlElement(f"w:{edge}")
         element.set(qn("w:val"), "single")
         element.set(qn("w:sz"), "4")
-        element.set(qn("w:space"), "7")
+        element.set(qn("w:space"), "20")
         element.set(qn("w:color"), "000000")
         borders.append(element)
     sect_pr.insert_element_before(
@@ -261,6 +268,7 @@ def setup_document():
 
     page_borders(section)
     crest_watermark(section)
+    section.different_first_page_header_footer = True
 
     settings = doc.settings.element
     update = OxmlElement("w:updateFields")
@@ -350,6 +358,23 @@ def fix_table_layout(table, widths):
         column.width = width
 
 
+def cell_margins(table, top=0, bottom=0, left=0, right=0):
+    tblpr = table._tbl.tblPr
+    margins = tblpr.find(qn("w:tblCellMar"))
+    if margins is None:
+        margins = OxmlElement("w:tblCellMar")
+        tblpr.insert_element_before(
+            margins, "w:tblLook", "w:tblCaption", "w:tblDescription"
+        )
+    for edge, value in (("top", top), ("left", left), ("bottom", bottom), ("right", right)):
+        element = margins.find(qn(f"w:{edge}"))
+        if element is None:
+            element = OxmlElement(f"w:{edge}")
+            margins.append(element)
+        element.set(qn("w:w"), str(value))
+        element.set(qn("w:type"), "dxa")
+
+
 def repeat_header(row):
     trpr = row._tr.get_or_add_trPr()
     header = OxmlElement("w:tblHeader")
@@ -372,35 +397,199 @@ def add_code_lines(doc, path):
         set_run_font(run, CODE_FONT, size=CODE_SIZE)
 
 
+def centred(doc, text, size, bold=False, italic=False, space_after=0):
+    paragraph = doc.add_paragraph()
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    no_spacing(paragraph)
+    if space_after:
+        paragraph.paragraph_format.space_after = Pt(space_after)
+    run = paragraph.add_run(text)
+    set_run_font(run, FRONT_FONT, size=Pt(size), bold=bold, italic=italic)
+    return paragraph
+
+
+def spacer(doc, height):
+    paragraph = doc.add_paragraph()
+    no_spacing(paragraph)
+    fmt = paragraph.paragraph_format
+    fmt.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+    fmt.line_spacing = Pt(height)
+    return paragraph
+
+
+def detail_block(doc):
+    lines = [
+        ("NAME", AUTHOR),
+        ("SEMESTER", SEMESTER),
+        ("REGISTER NO.", REGISTER),
+    ]
+
+    table = doc.add_table(rows=len(lines), cols=3)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
+    widths = [Inches(1.45), Inches(0.15), Inches(1.6)]
+    fix_table_layout(table, widths)
+    cell_margins(table, top=0, bottom=0, left=0, right=0)
+
+    for row, (label, value) in zip(table.rows, lines):
+        row.height = Pt(20)
+        cells = row.cells
+        for cell, width in zip(cells, widths):
+            cell.width = width
+
+        paragraph = cells[0].paragraphs[0]
+        no_spacing(paragraph)
+        run = paragraph.add_run(label)
+        set_run_font(run, FRONT_FONT, size=Pt(14), bold=True)
+
+        paragraph = cells[1].paragraphs[0]
+        no_spacing(paragraph)
+        run = paragraph.add_run(":")
+        set_run_font(run, FRONT_FONT, size=Pt(14), bold=True)
+
+        paragraph = cells[2].paragraphs[0]
+        no_spacing(paragraph)
+        run = paragraph.add_run(value)
+        set_run_font(run, FRONT_FONT, size=Pt(14), bold=True)
+
+
+def add_cover(doc):
+    centred(doc, "DEPARTMENT OF COMPUTER SCIENCE", 19, bold=True)
+    centred(doc, "RAJAGIRI COLLEGE OF SOCIAL SCIENCES", 19, bold=True)
+    centred(doc, "(Autonomous)", 19, bold=True)
+
+    spacer(doc, 54)
+
+    picture = doc.add_paragraph()
+    picture.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    no_spacing(picture)
+    picture.add_run().add_picture("assets/crest-solid.png", width=Pt(112))
+
+    spacer(doc, 46)
+
+    centred(doc, PROGRAMME, 22)
+    spacer(doc, 14)
+    centred(doc, YEAR, 22)
+    spacer(doc, 12)
+    centred(doc, COURSE_CODE, 24, bold=True)
+    spacer(doc, 8)
+    centred(doc, COURSE, 24, bold=True)
+
+    spacer(doc, 62)
+
+    detail_block(doc)
+
+
+def add_certificate(doc):
+    picture = doc.add_paragraph()
+    picture.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    no_spacing(picture)
+    picture.paragraph_format.page_break_before = True
+    picture.add_run().add_picture("assets/crest-solid.png", width=Pt(96))
+
+    spacer(doc, 14)
+
+    centred(doc, "DEPARTMENT OF COMPUTER SCIENCE", 16, bold=True)
+    centred(doc, "RAJAGIRI COLLEGE OF SOCIAL SCIENCES", 16, bold=True)
+    centred(doc, "(Autonomous)", 16, bold=True)
+    centred(doc, "KALAMASSERY – KOCHI – 683104", 16, bold=True)
+
+    spacer(doc, 18)
+
+    centred(doc, "CERTIFICATE", 30, bold=True)
+
+    spacer(doc, 16)
+
+    detail_block(doc)
+
+    spacer(doc, 14)
+
+    paragraph = doc.add_paragraph()
+    no_spacing(paragraph)
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    run = paragraph.add_run(
+        "Certified that this is a bonafide record of work done by "
+    )
+    set_run_font(run, FRONT_FONT, size=Pt(11), italic=True)
+    run = paragraph.add_run(AUTHOR)
+    set_run_font(run, FRONT_FONT, size=Pt(11), bold=True, italic=True)
+    run = paragraph.add_run(
+        f" in the Software Laboratory of {COURSE_CODE} course in the "
+        f"{SEMESTER} {PROGRAMME} examinations 2026, Department of Computer "
+        "Science, Rajagiri College of Social Sciences (Autonomous), Kalamassery."
+    )
+    set_run_font(run, FRONT_FONT, size=Pt(11), italic=True)
+
+    spacer(doc, 58)
+
+    signatures = doc.add_table(rows=2, cols=2)
+    signatures.autofit = False
+    fix_table_layout(signatures, [Inches(3.3), Inches(2.9)])
+    values = [
+        ("Ms.Raji S Pillai", "Dr.Sunu Mary Abraham"),
+        ("Faculty in Charge", "Head – PG Programmes, Computer Science"),
+    ]
+    for row, pair in zip(signatures.rows, values):
+        for cell, text in zip(row.cells, pair):
+            paragraph = cell.paragraphs[0]
+            no_spacing(paragraph)
+            run = paragraph.add_run(text)
+            set_run_font(run, FRONT_FONT, size=Pt(11))
+
+    spacer(doc, 40)
+
+    examiners = doc.add_table(rows=1, cols=2)
+    examiners.autofit = False
+    fix_table_layout(examiners, [Inches(3.3), Inches(2.9)])
+    for cell, text in zip(examiners.rows[0].cells, ("Internal Examiner", "External Examiner")):
+        paragraph = cell.paragraphs[0]
+        no_spacing(paragraph)
+        run = paragraph.add_run(text)
+        set_run_font(run, FRONT_FONT, size=Pt(11))
+
+    spacer(doc, 34)
+
+    paragraph = doc.add_paragraph()
+    no_spacing(paragraph)
+    run = paragraph.add_run("Place   :  Kalamassery")
+    set_run_font(run, FRONT_FONT, size=Pt(11))
+
+    paragraph = doc.add_paragraph()
+    no_spacing(paragraph)
+    run = paragraph.add_run("Date    :")
+    set_run_font(run, FRONT_FONT, size=Pt(11))
+
+
 def add_index(doc, entries, page_map):
     heading = doc.add_paragraph()
     heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
     no_spacing(heading)
-    run = heading.add_run("INDEX")
-    set_run_font(run, BODY_FONT, size=Pt(18), bold=True)
+    heading.paragraph_format.page_break_before = True
+    run = heading.add_run("TABLE OF CONTENTS")
+    set_run_font(run, FRONT_FONT, size=Pt(14), bold=True)
+    run.font.underline = True
 
     spacer = doc.add_paragraph()
     no_spacing(spacer)
-    spacer.paragraph_format.space_after = Pt(10)
+    spacer.paragraph_format.space_after = Pt(14)
 
     table = doc.add_table(rows=1, cols=3)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = False
 
-    widths = [Inches(0.6), Inches(5.0), Inches(0.6)]
+    widths = [Inches(0.75), Inches(4.5), Inches(0.95)]
     fix_table_layout(table, widths)
+    cell_margins(table, top=60, bottom=60, left=72, right=72)
 
     header_cells = table.rows[0].cells
-    for cell, label in zip(header_cells, ("No.", "Program Title", "Page")):
+    for cell, label in zip(header_cells, ("Sl.No", "ACTIVITY", "PAGE No.")):
         paragraph = cell.paragraphs[0]
         no_spacing(paragraph)
-        paragraph.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        paragraph.paragraph_format.line_spacing = Pt(11)
-        if label == "Page":
-            paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run = paragraph.add_run(label)
-        set_run_font(run, BODY_FONT, size=Pt(8.5), bold=True)
-        cell_border(cell, "bottom", "8")
+        set_run_font(run, FRONT_FONT, size=Pt(9.5), bold=True)
+        for edge in ("top", "left", "bottom", "right"):
+            cell_border(cell, edge, "4")
 
     repeat_header(table.rows[0])
 
@@ -410,27 +599,24 @@ def add_index(doc, entries, page_map):
 
         for cell, width in zip(cells, widths):
             cell.width = width
+            for edge in ("top", "left", "bottom", "right"):
+                cell_border(cell, edge, "4")
 
         first = cells[0].paragraphs[0]
         no_spacing(first)
-        first.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        first.paragraph_format.line_spacing = Pt(11)
+        first.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run = first.add_run(display_number)
-        set_run_font(run, BODY_FONT, size=Pt(8.5))
+        set_run_font(run, FRONT_FONT, size=Pt(9.5))
 
         second = cells[1].paragraphs[0]
         no_spacing(second)
-        second.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        second.paragraph_format.line_spacing = Pt(11)
         run = second.add_run(title)
-        set_run_font(run, BODY_FONT, size=Pt(8.5))
+        set_run_font(run, FRONT_FONT, size=Pt(9.5))
 
         third = cells[2].paragraphs[0]
         no_spacing(third)
-        third.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-        third.paragraph_format.line_spacing = Pt(11)
-        third.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        add_field(third, f"PAGEREF prog_{number} \\h", page_map.get(number, ""), size=Pt(8.5))
+        third.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        add_field(third, f"PAGEREF prog_{number} \\h", page_map.get(number, ""), size=Pt(9.5), font=FRONT_FONT)
 
 
 def add_program(doc, number, date, title, description, page_map, break_page=True):
@@ -516,9 +702,12 @@ def build(output_path, page_map):
         display_number = "Project" if int(number) == 57 else str(int(number))
         entries.append((display_number, title, number, date))
 
+    add_cover(doc)
+    add_certificate(doc)
     add_index(doc, entries, page_map)
 
     body = doc.add_section(WD_SECTION.NEW_PAGE)
+    body.different_first_page_header_footer = False
     start_numbering(body, 1)
     page_number_footer(body)
 

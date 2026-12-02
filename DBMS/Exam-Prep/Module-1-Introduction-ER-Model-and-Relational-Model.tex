@@ -1,0 +1,498 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA103 -- Module 1: Introduction, ER Model and the Relational Model}
+
+\title{\textbf{Module 1: Foundations, ER Modelling and the Relational Model}\\}
+\author{\large Why database systems exist, who uses them, and how to model a problem\\[2pt]
+with entities and relationships, then turn that model into tables with keys}
+\date{Exam: Wednesday 25 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 1.1 to 1.4: introductory concepts and applications of DBMS, purpose of a database, database users and the DBA, views of data; the relational model and its structure; the ER model, ER diagrams, mapping cardinalities, strong and weak entity sets, and extended ER features (generalisation, specialisation, aggregation); reduction of an ER schema to relational tables; and an introduction to transactions and ACID properties.
+
+\textbf{This module is guaranteed to appear.} An ER diagram question has been set in three of the five papers we have, and database users plus the DBA in three. The ER-to-tables question is usually 10 marks and is the single easiest place in this subject to score full marks, because the scenario is always given and the rules are mechanical.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{Why a database management system}
+
+\subsection{The file processing system and its eight problems}
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q13(a).} Discuss the disadvantages of file processing systems over database systems. \mkmarks{9}
+\end{pyqbox}
+
+Before DBMSs, every application kept its own files. That arrangement has eight specific failures, and the exam wants them named:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X}
+\toprule Problem & What goes wrong\\
+\midrule
+Data redundancy & The same fact is stored in several files. A customer's address lives in the billing file and the shipping file.\\
+Data inconsistency & Once redundancy exists, the copies drift apart. One file says Mumbai, the other says Pune.\\
+Difficulty of access & Every new question needs a new program. There is no query language.\\
+Data isolation & Data is scattered across files in different formats, so combining them is painful.\\
+Integrity problems & Constraints cannot be expressed or enforced centrally, so invalid data gets in.\\
+Atomicity problems & A crash halfway through a transfer leaves the money debited but not credited.\\
+Concurrent-access anomalies & Two programs updating the same record interleave and corrupt it.\\
+Security problems & Access control is per file, not per row or column, and is easy to bypass.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Memorise them as \textbf{R-I-A-I-I-A-C-S}: redundancy, inconsistency, access, isolation, integrity, atomicity, concurrency, security.
+
+\textbf{The database approach fixes each one:} normalisation removes redundancy, a single copy removes inconsistency, SQL removes the access problem, a shared schema removes isolation, declarative constraints remove integrity problems, transactions give atomicity, concurrency control gives isolation, and GRANT/REVOKE gives security.
+
+\subsection{The three-schema architecture and data independence}
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q13(b).} Define the role of the query processor. \mkmarks{9}
+\end{pyqbox}
+
+A DBMS separates \emph{what} the data means from \emph{how} it is stored, using three levels:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Level & Describes\\
+\midrule
+Physical (internal) & How data is actually stored: files, pages, indexes, compression, allocation.\\
+Logical (conceptual) & What data is stored and the relationships among it: the tables, columns, constraints. The DBA and designers work here.\\
+View (external) & What each user group is allowed to see. Many views over one logical schema.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Logical data independence} is the ability to change the logical schema without changing the application programs (mostly achieved by views). \textbf{Physical data independence} is the ability to change storage structures or indexes without changing the logical schema. Physical independence is the easier of the two and is the main thing a DBMS buys you.
+
+\textbf{Schema versus instance.} The \emph{schema} is the design; it changes rarely. The \emph{instance} is the data at a moment in time; it changes constantly. Compare: the declaration of a variable versus its value.
+
+\begin{rememberbox}
+\textbf{The query processor} is the DBMS component that turns a declarative SQL statement into an execution plan and runs it. It does four things: \textbf{parses} the statement and checks it against the catalogue, \textbf{rewrites} it into an equivalent canonical form, \textbf{optimises} it by choosing among access plans using cost estimates and statistics, and \textbf{executes} the chosen plan through the storage engine. Its purpose is that you state \emph{what} you want and it decides \emph{how} to get it.
+\end{rememberbox}
+
+Other DBMS components worth naming: the \textbf{storage manager} (buffer pool, file manager, authorisation and integrity manager), the \textbf{transaction manager}, and the \textbf{catalogue} (the data dictionary, which stores metadata).
+
+\section{Database users and the DBA}
+
+\begin{pyqbox}
+\textbf{Sept 2024 Q2.} Describe the different types of database users. Elucidate the role of a DBA. \mkmarks{10}
+
+\textbf{Sept 2026 Q1B.} Discuss the different types of database users. Detail the role of a database administrator. \mkmarks{10}
+
+\textbf{Nov 2024 Q10.} Describe in detail the various kinds of database users. \mkmarks{3}
+\end{pyqbox}
+
+Three papers, three phrasings, one answer. Notice the question is asked in both the CAE-I and the semester paper, so it is worth memorising as a list with one line each.
+
+\begin{solbox}
+\textbf{Types of database users:}
+
+\begin{enumerate}
+\item \textbf{Naive (parametric) users} --- unsophisticated users who interact through forms and menus, never writing SQL. A bank teller, a counter clerk, a railway booking agent. They are the largest group by number.
+\item \textbf{Application programmers (sophisticated developers)} --- write programs in a host language (Java, Python, C\#) that embed SQL calls, and build the interfaces the naive users see.
+\item \textbf{Sophisticated (power) users} --- analysts, scientists and managers who write their own queries, use reporting tools, and understand the schema. They need the data, not an application.
+\item \textbf{Specialised users} --- those who build specialised database applications: CAD/CAM designers, GIS analysts, expert-system and knowledge-base engineers.
+\item \textbf{Database designers} --- identify the data to be stored, choose the structures, and design the schema. They are users in the sense that they work through the DBMS, but their output is the schema itself.
+\item \textbf{Database administrators (DBAs)} --- the central authority for the database (below).
+\end{enumerate}
+
+\textbf{Role of the DBA:}
+
+\begin{enumerate}
+\item \textbf{Schema definition and modification} --- creating the logical schema, defining tables, constraints, views and indexes, and evolving the schema as requirements change.
+\item \textbf{Storage structure and access-method definition} --- deciding file organisation, indexes and clustering to meet performance targets.
+\item \textbf{Granting of authorisation} --- creating users, granting and revoking privileges with GRANT and REVOKE, and enforcing the security policy.
+\item \textbf{Integrity enforcement} --- declaring and maintaining constraints, writing triggers, and checking that violations are handled.
+\item \textbf{Routine maintenance} --- backups, restores, log management, free-space monitoring, and applying upgrades.
+\item \textbf{Performance monitoring and tuning} --- reading statistics, adding indexes, rewriting bad queries, adjusting the buffer pool, and reorganising data.
+\end{enumerate}
+\end{solbox}
+
+\begin{dangerbox}
+\textbf{Do not confuse the DBA with the database designer.} The designer produces the schema once; the DBA owns the database for its whole life. If a question asks for ``users'' and you list only the DBA, you have answered one sixth of it. If it asks for the DBA and you write about naive users, you have answered none of it.
+\end{dangerbox}
+
+\section{The relational model}
+
+\subsection{Terminology}
+
+A \textbf{relation} is a table. Formally it is a set of tuples over a set of attributes. The vocabulary is worth marks because questions switch between the mathematical and the practical words:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X}
+\toprule Formal term & Informal meaning\\
+\midrule
+Relation & Table\\
+Tuple & Row / record\\
+Attribute & Column / field\\
+Degree (arity) & Number of attributes (columns)\\
+Cardinality & Number of tuples (rows)\\
+Domain & The set of legal values for an attribute\\
+Schema & Relation name plus its attribute set, e.g.\ \sq{Student(sid, sname, age)}\\
+Instance & The actual rows at a moment in time\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Two properties that examiners like: the order of rows is irrelevant, and the order of columns is irrelevant, because a relation is a \emph{set}. Duplicate rows are not allowed.
+
+\subsection{Keys}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Key & Definition\\
+\midrule
+Superkey & Any attribute set that uniquely identifies a tuple. Every key is a superkey.\\
+Candidate key & A \emph{minimal} superkey: no proper subset of it is still a superkey.\\
+Primary key & The candidate key chosen by the designer. Cannot be NULL.\\
+Alternate key & A candidate key that was not chosen as primary.\\
+Composite key & A key made of more than one attribute.\\
+Foreign key & An attribute (set) that references the primary key of another relation. May be NULL, unless declared otherwise.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The relationship that must be stated in any answer: \textbf{primary key $\subset$ candidate key $\subset$ superkey}, and every relation has at least one candidate key.
+
+\subsection{Integrity constraints}
+
+\begin{pyqbox}
+\textbf{Sept 2024 Q3.} Detail the need for integrity constraints. Mention any two in detail. \mkmarks{10}
+
+\textbf{Nov 2024 Q11.} When are integrity constraints enforced by the DBMS? \mkmarks{3}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{Why constraints are needed.} A database is only useful if its data is correct. Applications come and go, are written by different people, and contain bugs; if correctness depended on every application checking everything, one buggy program would corrupt shared data. Constraints put the rules in the \emph{schema}, so the DBMS enforces them for every user and every program. They prevent invalid states rather than detecting them later, and they let the optimiser assume things (for example that a primary key is unique) when planning queries.
+
+\textbf{The five kinds:}
+
+\begin{enumerate}
+\item \textbf{Domain constraint} --- every value of an attribute must come from its domain: correct data type, and any CHECK condition. Example: \sq{age INT CHECK (age >= 18)}.
+\item \textbf{Key constraint} --- no two tuples may agree on a candidate key. This is what PRIMARY KEY and UNIQUE enforce.
+\item \textbf{Entity integrity} --- the primary key may not be NULL, because a tuple with an unknown identifier cannot be referred to or distinguished.
+\item \textbf{Referential integrity} --- a foreign key value must either match an existing primary key value in the referenced relation, or be NULL. This is what FOREIGN KEY enforces.
+\item \textbf{Semantic (business-rule) constraints} --- assertions about the application that SQL itself cannot express: ``a student may enrol in at most six courses'', ``salary must not exceed the manager's salary''. Implemented with triggers or assertions.
+\end{enumerate}
+
+\textbf{When they are enforced.} On every operation that can change the database state: INSERT, UPDATE and DELETE (and on DDL that would invalidate existing data). Enforcement happens \emph{immediately} by default, at the end of the statement; a constraint may be declared DEFERRABLE and checked at COMMIT instead. SELECT statements never violate constraints, but a query may \emph{reveal} a violation that was somehow loaded.
+\end{solbox}
+
+\section{The entity-relationship model}
+
+The ER model is a \emph{conceptual} design tool. It describes the problem in terms of things and the associations between things, before any table exists. Its virtue is that a non-technical user can read the diagram and say whether it is right.
+
+\subsection{The building blocks}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} p{0.22\textwidth} X}
+\toprule Concept & Symbol & Meaning\\
+\midrule
+Entity & Rectangle & A thing with independent existence: a student, a car, an order.\\
+Weak entity & Double rectangle & An entity that cannot be identified without its owner.\\
+Attribute & Ellipse & A property of an entity.\\
+Key attribute & Ellipse, underlined & Identifies the entity within its set.\\
+Multivalued & Double ellipse & Holds several values: phone numbers.\\
+Derived & Dashed ellipse & Computed from other data: age from date of birth.\\
+Composite & Ellipse over ellipses & Made of parts: address = street + city + pin.\\
+Relationship & Diamond & An association between entities.\\
+Identifying relationship & Double diamond & The relationship that owns a weak entity.\\
+Total participation & Double line & Every entity must take part.\\
+Partial participation & Single line & Some entities may not take part.\\
+Cardinality & 1, N, M on the lines & How many entities can be on each side.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q5.} Draw symbols for the following in the E-R diagram: (a) Weak entity set, derived attribute, multivalued attribute; (b) relationship set and primary key attribute. \mkmarks{3}
+\end{pyqbox}
+
+That is a 3-mark question that takes forty seconds: two rectangles (one doubled), one ellipse with an underline, one doubled ellipse, one dashed ellipse, one diamond. Draw them side by side with labels underneath.
+
+\subsection{Cardinality and participation}
+
+\textbf{Mapping cardinality} says how many entities of one set may relate to one entity of the other:
+
+\begin{itemize}
+\item \textbf{One-to-one (1:1)} --- a person holds one passport; a passport belongs to one person.
+\item \textbf{One-to-many (1:N)} --- one department employs many teachers; a teacher belongs to one department.
+\item \textbf{Many-to-one (N:1)} --- the reverse reading of the same fact.
+\item \textbf{Many-to-many (M:N)} --- a student enrols in many courses; a course has many students.
+\end{itemize}
+
+\textbf{Participation} is a separate fact and is asked separately. \emph{Total} participation (double line) means every entity of that set must participate; \emph{partial} (single line) means only some do. A loan must have a borrower (total); a customer need not have a loan (partial).
+
+The cardinality and the participation together determine the table design, which is why the exam asks you to ``map the cardinalities and document your assumptions''.
+
+\subsection{Weak entity sets}
+
+A \textbf{weak entity} has no key of its own; it is identified by combining its \emph{partial key} with the key of its \emph{owner}. It always has total participation in its identifying relationship, drawn with a double diamond.
+
+The standard example: \textbf{Loan-payment}. A payment number 3 means nothing alone; payment 3 \emph{of loan L-101} does. So in tables, the primary key of the weak entity becomes (owner key + partial key).
+
+\subsection{Extended ER features}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.17\textwidth} X X}
+\toprule Feature & Direction & Example\\
+\midrule
+Specialisation & Top-down: split a superclass into subclasses & \emph{Person} $\to$ \emph{Student}, \emph{Employee}; a student is a person.\\
+Generalisation & Bottom-up: merge subclasses into a superclass & \emph{Car}, \emph{Truck} $\to$ \emph{Vehicle}; both share attributes.\\
+Aggregation & Treat a relationship as an entity & \emph{(Employee works-on Project)} is then \emph{monitored-by Manager}. Needed when a relationship must itself participate in a relationship.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Specialisation and generalisation are the same structure read in opposite directions. Both are drawn with a triangle labelled ISA. The subclass inherits every attribute and relationship of the superclass, and adds its own. An ISA hierarchy is \emph{disjoint} if an entity may belong to only one subclass, \emph{overlapping} otherwise; \emph{total} if every superclass entity must be in some subclass, \emph{partial} otherwise.
+
+\section{Reducing an ER schema to tables}
+
+These seven rules are mechanical. Learn them in order and the 10-mark question becomes transcription.
+
+\begin{enumerate}
+\item \textbf{Strong entity} $\to$ one table. Attributes become columns; the key attribute becomes the primary key.
+\item \textbf{Weak entity} $\to$ one table, with the owner's primary key included as a foreign key \emph{and} as part of a composite primary key with the partial key.
+\item \textbf{Binary 1:1 relationship} $\to$ merge into one of the two tables as a foreign key (choose the side with total participation), or keep a separate table if there are many attributes on the relationship.
+\item \textbf{Binary 1:N relationship} $\to$ put the primary key of the ``1'' side into the table on the ``N'' side as a foreign key. Never create a separate table.
+\item \textbf{Binary M:N relationship} $\to$ a \emph{new} table containing the primary keys of both sides as foreign keys, together forming the composite primary key. Any attributes of the relationship (date, quantity, grade) go here.
+\item \textbf{Multivalued attribute} $\to$ a separate table: owner's primary key plus the value, with the pair as the key.
+\item \textbf{ISA hierarchy} $\to$ either one table for the superclass plus one per subclass (general), or one table per subclass repeating the superclass key (specialised). State which you chose.
+\end{enumerate}
+
+\begin{dangerbox}
+\textbf{The two mistakes that cost marks.}
+\begin{enumerate}
+\item Making a separate table for a 1:N relationship. That is only correct for M:N.
+\item Forgetting that a many-to-many relationship's table has a \emph{composite} key made of both foreign keys, not a new surrogate id.
+\end{enumerate}
+If the question says ``document all assumptions about the mapping constraints'', write one line per relationship: which side is total, and therefore where the foreign key goes.
+\end{dangerbox}
+
+\section{Worked ER question 1: the Motor Vehicle Branch}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q1A.} The Motor Vehicle Branch administers driving tests and issues driver's licences. Any person who wants a driver's licence must take a learner's exam at any branch in the province. If he fails, he can take the exam again any time after a week of the failed exam date, at any branch. If he passes, he is issued a licence (type = learner's) with a unique licence number. A learner's licence may contain a single restriction on it. The person may take his driver's exam at any branch any time before the learner's licence expiry date (usually six months after issue). If he passes, the branch issues him a driver's licence. A driver's licence must also record whether the driver has completed driver's education, for insurance purposes. Design an ER diagram, map the cardinalities, reduce it to tables, and document all assumptions. \mkmarks{10}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{Step 1: find the nouns.} Person, branch, exam, licence, restriction, driver's education.
+
+\textbf{Step 2: decide entity or attribute.} Person, branch, exam and licence are entities. Restriction is an attribute of a learner's licence (at most one, so not multivalued). Driver's education is a boolean attribute of a driver's licence.
+
+\textbf{Step 3: decide strong or weak.} Person, branch and licence are strong: each has its own identifier. \emph{Exam} is weak: an attempt has no meaning without the person who took it and the branch that ran it, so its partial key is the attempt number within that person.
+
+\textbf{Step 4: relationships and cardinalities.}
+\begin{itemize}
+\item Person \textbf{takes} Exam: 1:N (one person, many attempts), total on the Exam side.
+\item Branch \textbf{conducts} Exam: 1:N, total on the Exam side.
+\item Exam \textbf{results in} Licence: 1:1, total on the Licence side (every licence comes from exactly one passed exam).
+\item Person \textbf{holds} Licence: 1:N, total on the Licence side.
+\item Learner Licence \textbf{authorises} Driver Exam: 1:N, because one learner's licence permits attempts until it expires.
+\end{itemize}
+
+\textbf{Step 5: reduce to tables.}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Table & Columns (key underlined, FK marked)\\
+\midrule
+PERSON & \underline{person\_id}, name, dob, address, phone\\
+BRANCH & \underline{branch\_id}, branch\_name, address, phone\\
+EXAM & \underline{person\_id, attempt\_no}, exam\_type, exam\_date, result, branch\_id (FK), learner\_licence\_no (FK, null for a learner's exam)\\
+LICENCE & \underline{licence\_no}, licence\_type, issue\_date, expiry\_date, restriction, driver\_education\_done, person\_id (FK), exam\_id (FK)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Step 6: assumptions to write down.} These are the marks most students drop.
+\begin{enumerate}
+\item A licence number is globally unique, so LICENCE is a strong entity, not a weak entity of PERSON.
+\item EXAM is weak, with partial key \emph{attempt\_no}; the full key is (person\_id, attempt\_no).
+\item At most one restriction per learner's licence, so \emph{restriction} is a single nullable attribute, not a multivalued attribute and not a separate table.
+\item \emph{driver\_education\_done} applies only to driver's licences and is NULL for learner's licences.
+\item One licence is issued from exactly one passed exam (1:1, total on the Licence side).
+\item The ``at least one week after a failure'' rule is a \emph{temporal} constraint. It cannot be drawn in an ER diagram; it is enforced in the application or by a trigger.
+\end{enumerate}
+\end{solbox}
+
+\begin{rememberbox}
+\textbf{What the examiner is looking for.} Five entities or fewer, every relationship labelled with its cardinality, the weak entity drawn with a double rectangle, the partial key dashed-underlined, and a paragraph of assumptions. Most candidates draw a reasonable picture and then lose four marks by omitting the assumptions.
+\end{rememberbox}
+
+\section{Worked ER question 2: the purchase-and-sale company}
+
+\begin{pyqbox}
+\textbf{Sept 2024 CAE-I Q1.} A company purchases products and sells them to its customers. Each time a sale occurs, an invoice is created listing the customer name and a list of purchase product descriptions, the supplier name for the products, and the price of each product. The product number identifies each product and will appear again if another customer purchases the same product. Each supplier can supply many products which we can sell, but each product has only one supplier. Draw the ER diagram and reduce it to tables. \mkmarks{10}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{The trap in this question.} ``An invoice lists a list of products'' is a \emph{multivalued} fact: one invoice, many products. A multivalued fact becomes its own entity, \textsc{Invoice-Line}, which is weak because a line number only means something within an invoice. Candidates who put \emph{product} directly on the invoice run out of columns and lose the M:N marks.
+
+\textbf{Entities and keys:} CUSTOMER(cust\_id), SUPPLIER(supp\_id), PRODUCT(prod\_no), INVOICE(inv\_no), INVOICE-LINE weak, identified by INVOICE plus line number.
+
+\textbf{Relationships:}
+\begin{itemize}
+\item CUSTOMER \textbf{places} INVOICE: 1:N, total on the Invoice side.
+\item INVOICE \textbf{contains} INVOICE-LINE: 1:N, total both sides (this is the identifying relationship).
+\item PRODUCT \textbf{appears in} INVOICE-LINE: 1:N.
+\item SUPPLIER \textbf{supplies} PRODUCT: 1:N, total on the Product side (every product has exactly one supplier).
+\end{itemize}
+
+\textbf{Tables:}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Table & Columns\\
+\midrule
+CUSTOMER & \underline{cust\_id}, cust\_name, address, phone\\
+SUPPLIER & \underline{supp\_id}, supp\_name, address, phone\\
+PRODUCT & \underline{prod\_no}, description, unit\_price, supp\_id (FK)\\
+INVOICE & \underline{inv\_no}, inv\_date, cust\_id (FK)\\
+INVOICE\_LINE & \underline{inv\_no, line\_no}, prod\_no (FK), quantity, line\_price\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Why \emph{line\_price} duplicates PRODUCT.unit\_price} --- and say this in the exam: the price at the time of sale must be preserved. If the product's price changes next month, last month's invoice must not change with it. Storing the price on the line is deliberate denormalisation for historical accuracy, not a mistake.
+\end{solbox}
+
+\section{Transactions and ACID properties}
+
+A \textbf{transaction} is a logical unit of work: a sequence of operations that must be treated as one indivisible action. The canonical example is a transfer of Rs.\,1000 from account A to account B, which is two updates that must either both happen or neither.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.15\textwidth} X X}
+\toprule Property & Meaning & Guaranteed by\\
+\midrule
+Atomicity & All operations happen, or none do. A failure mid-transaction leaves no partial change. & The recovery manager, using the log and undo.\\
+Consistency & A transaction moves the database from one consistent state to another; no constraint is left violated at the end. & Constraints plus application logic plus the concurrency manager.\\
+Isolation & Concurrent transactions do not observe each other's uncommitted work; the result is as if they ran one after another. & Concurrency control: locking or timestamps, aiming for serialisability.\\
+Durability & Once committed, the change survives any subsequent crash. & The log is forced to stable storage before COMMIT returns.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The five transaction states:} \emph{active} (executing), \emph{partially committed} (last statement done, changes still in buffers), \emph{committed} (log flushed), \emph{failed} (normal execution cannot continue), \emph{aborted} (rolled back, database restored, transaction may be restarted).
+
+\begin{rememberbox}
+\textbf{One line each is enough for 2 marks, and the example carries the rest.} Atomicity and durability are the recovery manager's job; isolation is the concurrency-control manager's job; consistency is everybody's job. A common exam error is to claim the DBMS guarantees consistency by itself --- it only guarantees that the \emph{declared} constraints hold.
+\end{rememberbox}
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{ER diagram and reduction (10 marks).} Six boxes: (1) list the entities with their attributes and keys; (2) list the relationships with cardinality and participation; (3) the diagram; (4) the weak entities and their identifying relationships; (5) the tables with keys and foreign keys marked; (6) the assumptions. Spend at most half the time on the drawing --- the marks are spread evenly and the assumptions are the easiest four.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Database users and the DBA (10 marks).} Six user types, one line each, then six DBA roles, one line each. Use the numbered lists above verbatim; there is no credit for prose here.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Integrity constraints (10 marks).} Lead with \emph{why} (applications cannot be trusted, so the rules live in the schema), then the five types with one SQL fragment each, then when they are enforced (INSERT/UPDATE/DELETE, immediately at statement end, or deferred to COMMIT).
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{ACID (10 marks).} Table of four properties, one sentence of meaning and one of mechanism each, plus the bank-transfer example. Mention that the log supports atomicity and durability, and that locking supports isolation.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item List the eight disadvantages of file processing systems.
+\item Differentiate logical and physical data independence.
+\item Differentiate schema and instance.
+\item What is the degree of a relation? What is its cardinality?
+\item Define superkey, candidate key, primary key and foreign key.
+\item Name the five kinds of integrity constraint.
+\item When are integrity constraints checked?
+\item What does the query processor do, in four steps?
+\item Draw the symbols for weak entity, derived attribute, multivalued attribute, key attribute, relationship.
+\item Differentiate total and partial participation.
+\item What makes an entity weak, and what is its primary key in the relational model?
+\item Differentiate specialisation, generalisation and aggregation.
+\item Which relationship type creates a new table in the relational model, and why?
+\item Where does the foreign key go in a 1:N relationship?
+\item State the four ACID properties and the mechanism behind each.
+\item Name the five transaction states.
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item Redundancy, inconsistency, difficulty of access, data isolation, integrity problems, atomicity problems, concurrent-access anomalies, security problems.
+\item Logical: change the logical schema without touching programs. Physical: change storage or indexes without touching the logical schema.
+\item Schema is the design and changes rarely; instance is the data at a moment and changes constantly.
+\item Degree is the number of attributes; cardinality is the number of tuples.
+\item Superkey identifies a tuple; candidate key is a minimal superkey; primary key is the chosen candidate key; foreign key references another relation's primary key.
+\item Domain, key, entity integrity, referential integrity, semantic.
+\item On INSERT, UPDATE and DELETE, immediately at the end of the statement unless deferred to COMMIT.
+\item Parse and validate, rewrite, optimise with cost estimates, execute.
+\item Weak entity is a double rectangle; derived attribute a dashed ellipse; multivalued a double ellipse; key attribute an underlined ellipse; relationship a diamond.
+\item Total: every entity participates, drawn with a double line. Partial: only some do.
+\item It has no key of its own; its key is the owner's key plus its partial key.
+\item Specialisation splits top-down, generalisation merges bottom-up, aggregation turns a relationship into an entity so it can participate in another relationship.
+\item Many-to-many, because neither side's key alone can hold the many associations.
+\item On the ``N'' side, as a foreign key referencing the ``1'' side.
+\item Atomicity via logging and undo, consistency via constraints, isolation via concurrency control, durability via forced log writes.
+\item Active, partially committed, committed, failed, aborted.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{FILE SYSTEM PROBLEMS}\\
+redundancy, inconsistency,\\
+access, isolation, integrity,\\
+atomicity, concurrency, security\\[5pt]
+\textbf{3 SCHEMAS}\\
+physical $\to$ logical $\to$ view\\
+logical independence: views\\
+physical independence: indexes\\[5pt]
+\textbf{USERS}\\
+naive, application programmer,\\
+sophisticated, specialised,\\
+designer, DBA\\[5pt]
+\textbf{DBA}\\
+schema, storage, authorisation,\\
+integrity, backup, tuning\\[5pt]
+\textbf{KEYS}\\
+superkey $\supset$ candidate $\supset$ primary\\
+foreign key references PK\\[5pt]
+\textbf{CONSTRAINTS}\\
+domain, key, entity,\\
+referential, semantic\\
+checked on INSERT/UPDATE/DELETE\\[5pt]
+\textbf{ER SYMBOLS}\\
+rect entity, double rect weak,\\
+ellipse attribute, dashed derived,\\
+double ellipse multivalued,\\
+diamond relationship,\\
+double diamond identifying,\\
+double line total participation\\[5pt]
+\textbf{REDUCTION}\\
+1:N $\to$ FK on the N side\\
+M:N $\to$ new table, composite key\\
+weak $\to$ owner key + partial key\\
+multivalued $\to$ new table\\
+ISA $\to$ one table or one per subclass\\[5pt]
+\textbf{ACID}\\
+atomicity, consistency,\\
+isolation, durability\\[5pt]
+\textbf{TRAPS}\\
+1:N never gets its own table\\
+weak entity key includes the owner\\
+total participation is a separate fact\\
+from cardinality
+\end{multicols}
+
+\vfill
+\begin{center}\textit{Module 1 is the cheapest ten marks in the paper. The scenario is given, the rules are seven, and the only judgement you have to supply is the assumptions paragraph.}\end{center}
+
+\end{document}

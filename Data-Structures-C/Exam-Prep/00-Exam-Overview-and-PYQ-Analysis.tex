@@ -1,0 +1,193 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA102 -- Exam Overview and Past-Paper Analysis}
+
+\title{\textbf{Data Structures Using C}\\}
+\author{\large MCA102 Exam Preparation --- Overview, Past-Paper Analysis and Study Plan}
+\date{Exam: Monday 23 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{How to use this set.} Five module PDFs plus this overview. Every past-paper question is filed under the module it belongs to. Section 6 is an eleven-day plan that fits around the CNIA, OS and DBMS exams; Section 7 is the fact sheet; Section 9 lists the mistakes that cost the most marks.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{The five papers we have}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} p{0.09\textwidth} X}
+\toprule Paper & Marks & Format\\
+\midrule
+Sept 2023 CAE-I & 40 & 90 minutes. Section A (two questions) and Section B (two), 10 marks each, with OR.\\
+Oct 2024 CAE-II & 20 & 60 minutes. Two sections of two questions, 10 marks each, with OR.\\
+Oct 2024 semester & 75 & 3 hours. Section A: any ten of twelve, 3 marks each. Section B: five questions of 9 marks, all compulsory.\\
+Sept 2026 CAE-I & 30 & 1 hour. Three sections, two questions each, 10 marks, with OR.\\
+Oct 2026 CAE-II & 20 & 40 minutes. Two sections, 10 marks each, with OR.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The most predictive paper} is the Oct 2024 semester paper: full length, every module represented, and the only one with a 3-mark section. The Oct 2026 CAE-II is the most recent and was entirely Modules 4 and 5.
+
+\section{Marks by module}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.10\textwidth} X p{0.18\textwidth}}
+\toprule Module & Content & Papers hit\\
+\midrule
+1 & Introduction, arrays, polynomials, sparse matrices & 3 of 5\\
+2 & Stacks, postfix, queues, DMA, linked lists & 5 of 5\\
+3 & Linked structures, graphs, searching & 4 of 5\\
+4 & Binary trees, BST, traversals, threaded, AVL & 4 of 5\\
+5 & Red-black, B and B+ trees, disjoint sets & 3 of 5\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Module 2 is the centre of gravity.} Every paper takes at least two questions from it --- the balanced-parenthesis program, the postfix conversion, the circular queue, the DMA functions, the linked list --- and they are worth 10 marks each. Module 5 is small but nearly free: it is pure properties and comparison, with one numeric (the B+ minimum-key formula).
+
+\section{The recurring questions, module by module}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X}
+\toprule Paper & Question\\
+\midrule
+\multicolumn{2}{>{\bfseries}p{0.94\textwidth}}{\quad Module 1}\\
+Sept 2023 & Polynomial using an array, plus the addition program\\
+Oct 2024 sem & Polynomial using an array, plus the addition program\\
+Sept 2026 & Triplet representation of a matrix and triplet addition\\
+\multicolumn{2}{>{\bfseries}p{0.94\textwidth}}{\quad Module 2}\\
+Sept 2023 & Balanced parentheses program\\
+Oct 2024 sem & Balanced parentheses program\\
+Sept 2026 & Postfix evaluation algorithm and \sq{23+5*}\\
+Sept 2023 & Infix to postfix, infix to prefix, one conversion\\
+Oct 2024 & Convert \sq{((1+2)*(3+4))/(4-1)} to postfix\\
+Sept 2023 & Circular queue using an array\\
+Sept 2026 & Singly linked list: insert, delete, display\\
+Oct 2024 & Self-referential structure and linked list operations\\
+Sept 2023, Sept 2026, Oct 2024 & Dynamic memory allocation functions; \sq{realloc} program\\
+\multicolumn{2}{>{\bfseries}p{0.94\textwidth}}{\quad Module 3}\\
+Sept 2026 & Graph representations, merits and demerits; binary search program\\
+Sept 2026 & Circular linked list program\\
+Oct 2024 & Pros and cons of graph representations; linear versus binary search\\
+\multicolumn{2}{>{\bfseries}p{0.94\textwidth}}{\quad Module 4}\\
+Oct 2024 CAE-II & BST insertion and traversal techniques\\
+Oct 2026 & Inorder traversal without recursion\\
+Oct 2024 & BST for characters of a string; print the leaves\\
+Oct 2024 & AVL tree for $\{10,20,30,5,25,40,50,60\}$; balanced trees\\
+Oct 2026 & AVL versus BST, and how AVL balances\\
+\multicolumn{2}{>{\bfseries}p{0.94\textwidth}}{\quad Module 5}\\
+Oct 2026 & Properties of red-black trees\\
+Oct 2024 & B versus B+, and which is preferred\\
+Oct 2024 & Operations on disjoint sets\\
+Oct 2024 & B+ tree with 7 pointers: minimum keys in a leaf\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The five things that are almost certain}
+
+\begin{enumerate}
+\item \textbf{A linked-list program} (Module 2), either singly or circular, with insert, delete and display.
+\item \textbf{The postfix question}, in one of three forms: the conversion algorithm, a conversion of a given expression, or the evaluation of \sq{23+5*}.
+\item \textbf{The DMA functions}, which appeared in three of the five papers word for word.
+\item \textbf{A BST or AVL question} (Module 4): build the tree, give the traversals, or show the rotations.
+\item \textbf{One comparison table}, worth 5 marks: matrix versus list, linear versus binary search, B versus B+, BST versus AVL.
+\end{enumerate}
+
+\section{Where the marks are}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} c X}
+\toprule Type & Weight & Preparation\\
+\midrule
+Program & 10 & Node definition, functions, \sq{main}, output. Always include the bounds checks.\\
+Algorithm plus trace & 10 & Numbered rules, then a table of the trace, then the answer.\\
+Tree construction & 3--10 & Build it, draw it, give the traversals; for AVL name the rotation case.\\
+Comparison & 3--5 & A table, not prose.\\
+Definition & 3 & One sentence of meaning, one of property, one example.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Eleven-day plan, 13 to 23 November}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.13\textwidth} p{0.12\textwidth} X}
+\toprule Day & Module & Work\\
+\midrule
+Fri 13 Nov & 1 & Read Module 1; type out the polynomial program and run it.\\
+Sat 14 Nov & 2 & Stacks and postfix: do both conversions by hand, then the \sq{23+5*} trace.\\
+Sun 15 Nov & 2 & Queues, DMA and linked lists. Write the linked-list program from memory.\\
+Mon 16 Nov & --- & MCA101 exam.\\
+Tue 17 Nov & --- & CNIA revision.\\
+Wed 18 Nov & --- & CNIA exam.\\
+Thu 19 Nov & 3 & Module 3: the four list shapes, graph representations, searching.\\
+Fri 20 Nov & --- & MCA105 exam.\\
+Sat 21 Nov & 4 & Module 4: traversals, BST operations, the AVL worked example.\\
+Sun 22 Nov & 5 & Module 5, then the Oct 2024 semester paper as a timed mock.\\
+Mon 23 Nov & --- & MCA102 exam.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Fact sheet}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} X}
+\toprule Item & Rule\\
+\midrule
+Row-major address & $B + w[(i-1)n + (j-1)]$\\
+Column-major address & $B + w[(j-1)m + (i-1)]$\\
+Polynomial addition & merge on exponent, $O(m+n)$\\
+Sparse triplets & (row, col, val) in row-major order, $O(t_A+t_B)$\\
+Postfix conversion & operands out, \sq{(} push, \sq{)} pops to \sq{(}, operator pops while precedence $\ge$\\
+Postfix evaluation & pop $b$ then $a$, compute $a \circ b$\\
+Prefix & reverse, swap brackets, postfix, reverse\\
+Circular queue & \sq{rear = (rear+1)\%MAX}; full if \sq{(rear+1)\%MAX == front}\\
+Heap & children of $i$ are $2i+1$, $2i+2$; insert/delete $O(\log n)$; build $O(n)$\\
+Binary tree nodes & $2^i$ at level $i$; $2^{h+1}-1$ total; $n+1$ wasted pointers\\
+BST cost & $O(h)$: $O(n)$ degenerate, $O(\log n)$ balanced\\
+AVL & $|\mathrm{BF}| \le 1$; LL right, RR left, LR and RL two rotations\\
+B+ minimum keys & $\lceil m/2\rceil - 1$; for $m=7$, 3\\
+Red-black & five rules; height $\le 2\log_2(n+1)$\\
+Union-find & $O(m\,\alpha(n))$ with rank and path compression\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The five programs to be able to write}
+
+\begin{enumerate}
+\item Singly linked list: \sq{insertBegin}, \sq{insertEnd}, \sq{deleteValue}, \sq{display}.
+\item Circular queue: \sq{enqueue} with \sq{\%MAX}, \sq{dequeue}, \sq{display} from \sq{front}.
+\item Balanced parentheses with a character stack.
+\item Binary search on a sorted array.
+\item Circular linked list insertion with a \sq{do-while} display.
+\end{enumerate}
+
+\section{Common mistakes that cost marks}
+
+\begin{enumerate}
+\item Reversing the two assignments of insert-at-front, which loses the entire list.
+\item Displaying a circular queue from index 0 instead of from \sq{front}.
+\item Popping the operands in the wrong order when evaluating postfix, so \sq{a-b} becomes \sq{b-a}.
+\item Writing \sq{p = realloc(p, n)} and losing the block when it fails.
+\item Freeing memory and keeping the pointer, then using it.
+\item Forgetting \sq{isFull} and \sq{isEmpty}, so the program crashes instead of reporting.
+\item Traversing a circular list with \sq{while (p != NULL)}, which never terminates.
+\item Claiming inorder traversal is sorted for a binary tree that is not a BST.
+\item Naming the rotation case without drawing the rotation, or rotating in LR without the preliminary child rotation.
+\item Forgetting that deleting a BST node with two children uses the inorder successor, not the predecessor.
+\item Giving a comparison as two paragraphs instead of a table.
+\item Quoting quicksort as $O(n \log n)$ without saying ``average''.
+\end{enumerate}
+
+\vfill
+\begin{center}\textit{Every program in this set compiles with \texttt{gcc -Wall -Wextra}, and the outputs printed in the modules --- the postfix strings, the circular-queue wrap, the linked-list and heap results, the AVL tree shape --- are the outputs those programs produced.}\end{center}
+
+\end{document}

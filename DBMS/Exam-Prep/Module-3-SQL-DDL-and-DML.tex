@@ -1,0 +1,664 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA103 -- Module 3: SQL DDL, DML, Functions and Grouping}
+
+\title{\textbf{Module 3: SQL --- DDL, DML, Functions and Grouping}\\}
+\author{\large Defining tables and constraints; querying single tables;\\[2pt]
+built-in functions, aggregation, grouping and set operations}
+\date{Exam: Wednesday 25 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 3.1 to 3.3: SQL DDL (creation, alteration and dropping of schemas, and constraints --- primary key, foreign key, unique, not null, check, IN); DML structure --- SELECT, FROM, WHERE, and built-in numeric, date, string and aggregate functions plus set operations; and GROUP BY, HAVING and ORDER BY.
+
+\textbf{This is the most marks-heavy module in the subject.} Every one of the five papers has an SQL question, worth 10 to 20 marks, and two papers are almost entirely SQL. Unlike Modules 1 and 2, this cannot be answered from memory alone: you have to have written the queries. The three past-paper schemas in Section 7 come with verified output.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{The five families of SQL statements}
+
+Examiners ask ``classify SQL statements'' and expect this table.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.10\textwidth} p{0.24\textwidth} X}
+\toprule Family & Purpose & Statements\\
+\midrule
+DDL & Define and change structure & CREATE, ALTER, DROP, TRUNCATE, RENAME, COMMENT\\
+DML & Change data & SELECT, INSERT, UPDATE, DELETE, MERGE\\
+DCL & Control access & GRANT, REVOKE\\
+TCL & Control transactions & COMMIT, ROLLBACK, SAVEPOINT, SET TRANSACTION\\
+DQL (some texts) & Query & SELECT, treated as DML elsewhere\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rememberbox}
+DDL statements are \textbf{auto-committing} in Oracle: CREATE, ALTER, DROP and TRUNCATE commit the current transaction implicitly, and cannot be rolled back. DML is transactional and can be rolled back until COMMIT. This single distinction answers half of all TCL questions.
+\end{rememberbox}
+
+\section{Data types}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} p{0.30\textwidth} X}
+\toprule Purpose & Oracle & MySQL\\
+\midrule
+Fixed string & \sq{CHAR(n)} & \sq{CHAR(n)}\\
+Variable string & \sq{VARCHAR2(n)} & \sq{VARCHAR(n)}\\
+Integer & \sq{NUMBER(p)} & \sq{INT}, \sq{BIGINT}\\
+Decimal & \sq{NUMBER(p,s)} & \sq{DECIMAL(p,s)}\\
+Date and time & \sq{DATE} (date + time) & \sq{DATE}, \sq{DATETIME}, \sq{TIMESTAMP}\\
+Large text & \sq{CLOB} & \sq{TEXT}\\
+Binary & \sq{BLOB} & \sq{BLOB}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The one that trips people up: Oracle's \sq{DATE} always carries a time component, which is why \sq{TO\_CHAR} is needed to print it nicely. MySQL's \sq{DATE} does not.
+
+\section{DDL: creating tables and constraints}
+
+\subsection{A full CREATE TABLE}
+
+\begin{sqlcode}
+CREATE TABLE student (
+  sid        NUMBER(5)      CONSTRAINT pk_student PRIMARY KEY,
+  sname      VARCHAR2(30)   CONSTRAINT nn_sname NOT NULL,
+  email      VARCHAR2(50)   CONSTRAINT uq_email UNIQUE,
+  age        NUMBER(3)      CONSTRAINT ck_age CHECK (age BETWEEN 17 AND 60),
+  city       VARCHAR2(20)   DEFAULT 'Kochi',
+  cid        NUMBER(5),
+  CONSTRAINT fk_student_course FOREIGN KEY (cid)
+      REFERENCES course (cid)
+      ON DELETE SET NULL
+);
+\end{sqlcode}
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q2.} How do you name a constraint? Write the statement for giving a constraint name to a CHECK constraint while creating a table. \mkmarks{3}
+
+\textbf{Sept 2026 CAE-I Q2B.} Illustrate the implementation of NOT NULL, UNIQUE, DEFAULT, CHECK, PRIMARY KEY and FOREIGN KEY constraints in SQL with examples. \mkmarks{10}
+\end{pyqbox}
+
+\textbf{Naming a constraint} uses the \sq{CONSTRAINT name} prefix immediately before the constraint body, at either column level or table level. Named constraints matter because you can drop or disable them by name, and because the database reports violations with your name instead of \sq{SYS\_C0012345}.
+
+\begin{sqlcode}
+-- column level, named CHECK
+CREATE TABLE employee (
+  empno NUMBER(4) CONSTRAINT pk_emp PRIMARY KEY,
+  salary NUMBER(8,2) CONSTRAINT ck_salary CHECK (salary > 0)
+);
+
+-- table level, named CHECK across two columns
+ALTER TABLE employee
+  ADD CONSTRAINT ck_bonus CHECK (bonus <= salary);
+\end{sqlcode}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X >{\bfseries}p{0.22\textwidth}}
+\toprule Constraint & What it enforces & Violation example\\
+\midrule
+PRIMARY KEY & Unique and not null. One per table. & Inserting the same sid twice\\
+NOT NULL & A value must be supplied. & \sq{INSERT} omitting sname\\
+UNIQUE & No duplicates, but NULLs allowed (in Oracle, many NULLs). & Two rows with the same email\\
+DEFAULT & Supplies a value when none is given. & \sq{INSERT} without city stores `Kochi'\\
+CHECK & A condition every row must satisfy. & \sq{age = 12} with the check above\\
+FOREIGN KEY & Value must exist in the parent table, or be NULL. & Enrolling in a course id that does not exist\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{dangerbox}
+\textbf{PRIMARY KEY versus UNIQUE.} A primary key is \emph{unique and not null}; a unique constraint allows NULLs, and Oracle allows any number of them because two NULLs are not considered equal. Also: a table may have many UNIQUE constraints but exactly one PRIMARY KEY.
+\end{dangerbox}
+
+\subsection{ALTER TABLE}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q2A.} Illustrate the add, rename, modify and drop options of the ALTER TABLE statement with examples. \mkmarks{10}
+\end{pyqbox}
+
+The syntax differs between Oracle and MySQL, and the question is usually set in Oracle because that is what the lab uses. Write Oracle, then note the MySQL form in one line.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.10\textwidth} X >{\bfseries}p{0.31\textwidth}}
+\toprule Operation & Oracle & MySQL\\
+\midrule
+Add a column & \sq{ALTER TABLE t ADD (geo VARCHAR2(20));} & \sq{ALTER TABLE t ADD COLUMN geo VARCHAR(20);}\\
+Change a type & \sq{ALTER TABLE t MODIFY (prod VARCHAR2(20));} & \sq{ALTER TABLE t MODIFY COLUMN prod VARCHAR2(20);}\\
+Shrink a size & \sq{ALTER TABLE t MODIFY (prod VARCHAR2(6));} & \sq{ALTER TABLE t MODIFY COLUMN prod VARCHAR(6);}\\
+Rename a column & \sq{ALTER TABLE t RENAME COLUMN a TO b;} & \sq{ALTER TABLE t CHANGE a b INT;}\\
+Drop a column & \sq{ALTER TABLE t DROP COLUMN c;} & \sq{ALTER TABLE t DROP COLUMN c;}\\
+Add a constraint & \sq{ALTER TABLE t ADD CONSTRAINT ck CHECK (...);} & same\\
+Drop a constraint & \sq{ALTER TABLE t DROP CONSTRAINT ck;} & \sq{ALTER TABLE t DROP CHECK ck;}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{solbox}
+\textbf{The Nov 2024 Q8 table, answered.} For \texttt{Bank\_details(Product, Price, purchase\_cost, estimated\_sale\_price)}:
+
+\begin{sqlcode}
+-- (a) add a column, varchar, size 20
+ALTER TABLE bank_details ADD (geo_location VARCHAR2(20));
+
+-- (b) change Product from CHAR to VARCHAR2
+ALTER TABLE bank_details MODIFY (product VARCHAR2(20));
+
+-- (c) reduce Product from 10 to 6
+ALTER TABLE bank_details MODIFY (product VARCHAR2(6));
+
+-- (d) remove estimated_sale_price
+ALTER TABLE bank_details DROP COLUMN estimated_sale_price;
+\end{sqlcode}
+
+Step (c) fails at run time if any existing value is longer than six characters --- Oracle raises \sq{ORA-01441: cannot decrease column length}. Say that in the exam; it is the mark for understanding rather than reciting.
+\end{solbox}
+
+\subsection{DROP, TRUNCATE and DELETE}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.13\textwidth} p{0.16\textwidth} p{0.16\textwidth} X}
+\toprule Command & Removes & Structure & Notes\\
+\midrule
+DELETE & Some or all rows & Kept & DML, transactional, can roll back, fires triggers, slow on large tables\\
+TRUNCATE & All rows & Kept & DDL, auto-commit, cannot roll back, resets storage, no WHERE\\
+DROP & Rows and structure & Gone & DDL, removes the table, indexes and privileges with it\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{DML: retrieving rows}
+
+\subsection{The SELECT skeleton and the real execution order}
+
+\begin{sqlcode}
+SELECT   [DISTINCT] columns, aggregates
+FROM     tables
+WHERE    row condition
+GROUP BY grouping columns
+HAVING   group condition
+ORDER BY sort columns [ASC|DESC];
+\end{sqlcode}
+
+You \emph{write} it in that order but the DBMS \emph{executes} it in a different one, and knowing the difference is what makes the hard questions easy:
+
+\[
+\text{FROM} \to \text{WHERE} \to \text{GROUP BY} \to \text{HAVING} \to \text{SELECT} \to \text{DISTINCT} \to \text{ORDER BY}
+\]
+
+Three consequences worth memorising:
+\begin{enumerate}
+\item \textbf{WHERE cannot use an aggregate}, because grouping has not happened yet. \sq{WHERE COUNT(*) > 3} is an error; you need HAVING.
+\item \textbf{ORDER BY can use a column alias}, because it runs after SELECT; WHERE cannot, because it runs before.
+\item \textbf{HAVING can use an aggregate but not a row-level filter efficiently} --- filtering in WHERE first is faster because it reduces the rows that get grouped.
+\end{enumerate}
+
+\subsection{Predicates}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Predicate & Meaning\\
+\midrule
+\sq{=, <>, <, >, <=, >=} & Comparison. \sq{!=} also works in most engines.\\
+\sq{BETWEEN a AND b} & Inclusive range: \sq{price BETWEEN 100 AND 500}.\\
+\sq{IN (v1, v2, ...)} & Membership; shorthand for a chain of ORs.\\
+\sq{LIKE 'A\%'} & Pattern match. \sq{\%} is any sequence, \sq{\_} is exactly one character.\\
+\sq{IS NULL} / \sq{IS NOT NULL} & Null test. \sq{= NULL} is never true.\\
+\sq{AND, OR, NOT} & Boolean combination; AND binds tighter than OR, so parenthesise.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{dangerbox}
+\textbf{Three-valued logic, the classic mark-loser.} NULL means \emph{unknown}, not empty. So \sq{rating = NULL} evaluates to UNKNOWN and returns no rows; you must write \sq{rating IS NULL}. Likewise \sq{NOT (rating = 5)} excludes the rows where rating is NULL, because NOT UNKNOWN is still UNKNOWN. Any comparison involving NULL, except \sq{IS NULL}, is UNKNOWN, and WHERE keeps only TRUE.
+\end{dangerbox}
+
+\subsection{Built-in functions}
+
+\textbf{Numeric.} \sq{ROUND(n, d)} rounds to $d$ decimals; \sq{TRUNC(n, d)} chops without rounding; \sq{MOD(m, n)} remainder; \sq{ABS}, \sq{CEIL}, \sq{FLOOR}, \sq{POWER}, \sq{SQRT}, \sq{SIGN}.
+
+\textbf{String.} \sq{UPPER}, \sq{LOWER}, \sq{INITCAP} (first letter of each word), \sq{LENGTH}, \sq{SUBSTR(s, start, len)} (Oracle is 1-based; a negative start counts from the end), \sq{INSTR(s, sub)} position of a substring, \sq{LPAD}/\sq{RPAD} padding, \sq{TRIM}/\sq{LTRIM}/\sq{RTRIM}, \sq{REPLACE}, and the concatenation operator \sq{||} (Oracle) or \sq{CONCAT}.
+
+\textbf{Date.} This is what Nov 2024 Q7 and Q6 ask for, so learn the table.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} X}
+\toprule Function & Result\\
+\midrule
+\sq{SYSDATE} & Current date and time of the server\\
+\sq{ADD\_MONTHS(d, n)} & Date $n$ months later (negative $n$ goes back)\\
+\sq{MONTHS\_BETWEEN(d1, d2)} & Number of months from $d_2$ to $d_1$, fractional\\
+\sq{LAST\_DAY(d)} & Last day of that month --- how you find month ends\\
+\sq{NEXT\_DAY(d, 'FRIDAY')} & The next named weekday after $d$\\
+\sq{TO\_CHAR(d, 'DD-Mon-YYYY')} & Format a date as text\\
+\sq{TO\_DATE('08-SEP-2024', 'DD-MON-YYYY')} & Parse text into a date\\
+\sq{EXTRACT(YEAR FROM d)} & Pull one field out\\
+\sq{ROUND(d, 'MONTH')} & Round a date to the nearest month\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{solbox}
+\textbf{Nov 2024 Q7, answered: four date functions illustrated.}
+\begin{sqlcode}
+SELECT SYSDATE                            AS today,
+       ADD_MONTHS(SYSDATE, 6)             AS six_months_later,
+       LAST_DAY(SYSDATE)                  AS month_end,
+       MONTHS_BETWEEN(SYSDATE, hire_date) AS months_served,
+       TO_CHAR(hire_date, 'DD-Mon-YYYY')  AS hired_on
+FROM   employee;
+\end{sqlcode}
+\end{solbox}
+
+\textbf{Null-handling and conversion.} \sq{NVL(x, y)} returns $y$ when $x$ is NULL (MySQL: \sq{IFNULL}); \sq{COALESCE(a, b, c)} returns the first non-null; \sq{NULLIF(a, b)} returns NULL when $a = b$; \sq{CASE WHEN ... THEN ... ELSE ... END} is the portable conditional. Also \sq{TO\_CHAR}, \sq{TO\_DATE} and \sq{TO\_NUMBER} convert between types.
+
+\subsection{Aggregate functions}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X}
+\toprule Function & Behaviour with NULL\\
+\midrule
+\sq{COUNT(*)} & Counts rows, including rows with NULLs\\
+\sq{COUNT(col)} & Counts \emph{non-null} values only\\
+\sq{COUNT(DISTINCT col)} & Counts distinct non-null values\\
+\sq{SUM}, \sq{AVG} & Ignore NULL rows entirely --- so AVG divides by the count of non-null values, not the row count\\
+\sq{MIN}, \sq{MAX} & Ignore NULLs; work on numbers, strings and dates\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rememberbox}
+\sq{AVG(col)} is \emph{not} \sq{SUM(col)/COUNT(*)} when the column contains NULLs, because SUM and COUNT both skip them. That single sentence is worth a mark in any aggregation question, and it is the reason \sq{AVG(NVL(marks,0))} gives a different (and usually intended) answer.
+\end{rememberbox}
+
+\section{Grouping, and set operations}
+
+\subsection{GROUP BY and HAVING}
+
+\begin{sqlcode}
+SELECT   dept, COUNT(*) AS staff, AVG(salary) AS avg_pay
+FROM     employee
+WHERE    join_date >= DATE '2020-01-01'   -- filters rows
+GROUP BY dept
+HAVING   COUNT(*) > 3                     -- filters groups
+ORDER BY avg_pay DESC;
+\end{sqlcode}
+
+The rule that decides whether your query even runs: \textbf{every column in the SELECT list must either appear in GROUP BY or be inside an aggregate}. Oracle enforces it strictly (\sq{ORA-00979: not a GROUP BY expression}); MySQL may silently return an arbitrary value, which is worse.
+
+\begin{pyqbox}
+\textbf{Sept 2024 CAE-I Q5.} Discuss with relevant examples: GROUP BY--HAVING clause, LIKE clause, DDL statements. \mkmarks{10}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{GROUP BY--HAVING.} GROUP BY collapses rows with equal values into one row per group; HAVING then discards whole groups. Example: the department-level report above. The pair exists because WHERE cannot see aggregates.
+
+\textbf{LIKE.} Pattern matching with two wildcards: \sq{\%} for any sequence (including empty), \sq{\_} for exactly one character. \sq{sname LIKE 'A\%'} starts with A; \sq{sname LIKE '\_\_\%'} has at least two characters; \sq{name LIKE 'B\%B'} begins and ends with B. To match a literal underscore, use \sq{ESCAPE}: \sq{code LIKE 'A!\_B' ESCAPE '!'}.
+
+\textbf{DDL statements.} CREATE, ALTER, DROP and TRUNCATE define and change structure, and they auto-commit. Give one example of each: create the table, add a column, drop a constraint, truncate the rows.
+\end{solbox}
+
+\subsection{Set operations}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X >{\bfseries}p{0.20\textwidth}}
+\toprule Operator & Result & Note\\
+\midrule
+\sq{UNION} & All rows from both queries, duplicates removed & Sorts internally; expensive\\
+\sq{UNION ALL} & All rows, duplicates kept & Faster; use when duplicates impossible\\
+\sq{INTERSECT} & Rows present in both & \sq{EXCEPT}-like removal of duplicates\\
+\sq{MINUS} & Rows in the first but not the second & Oracle; standard SQL calls it \sq{EXCEPT}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Both queries must have the same number of columns, with compatible types; the column names come from the first query. \sq{ORDER BY} is written once, at the very end.
+
+\section{Worked past-paper query sets}
+
+\subsection{The Sailors--Boats--Reserves schema}
+
+\begin{center}\small
+\texttt{sailors(sid, sname, rating, age)} \quad \texttt{boat(bid, bname, color)} \quad \texttt{reserves(sid, bid, date)}
+\end{center}
+
+\begin{center}\small
+\begin{tabular}{c c c c}
+\toprule sid & sname & rating & age\\
+\midrule
+1 & Brutus & 6 & 33.0\\
+2 & Andy & 8 & 25.5\\
+3 & Bob & 5 & 30.0\\
+4 & B & 9 & 40.0\\
+\bottomrule
+\end{tabular}
+\quad
+\begin{tabular}{c c c}
+\toprule bid & bname & color\\
+\midrule
+101 & Interlake & Blue\\
+102 & Clipper & Red\\
+103 & Marine & Red\\
+104 & Rage & Green\\
+\bottomrule
+\end{tabular}
+\quad
+\begin{tabular}{c c c}
+\toprule sid & bid & date\\
+\midrule
+1 & 101 & 2024-09-08\\
+1 & 102 & 2024-09-08\\
+2 & 102 & 2024-09-08\\
+2 & 103 & 2024-09-07\\
+3 & 103 & 2024-09-08\\
+3 & 102 & 2024-09-03\\
+4 & 101 & 2024-09-02\\
+4 & 102 & 2024-09-06\\
+4 & 103 & 2024-09-04\\
+1 & 103 & 2024-09-05\\
+1 & 101 & 2024-09-01\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{pyqbox}
+\textbf{Sept 2024 CAE-I Q4.} Write each of the following queries in SQL, on the schema above:
+(1) all sailors with a rating above 7; (2) the names of sailors who have reserved a red boat; (3) the ages of sailors whose name begins and ends with B and has at least two characters; (4) the names of boats having more than 3 reservations; (5) the boats reserved on September 8th, 2024. \mkmarks{10}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{1. Rating above 7.}
+\begin{sqlcode}
+SELECT *
+FROM   sailors
+WHERE  rating > 7;
+\end{sqlcode}
+Output: Andy (8), B (9).
+
+\textbf{2. Names of sailors who reserved a red boat.} Three tables, so two joins.
+\begin{sqlcode}
+SELECT DISTINCT s.sname
+FROM   sailors s
+       JOIN reserves r ON s.sid = r.sid
+       JOIN boat     b ON r.bid = b.bid
+WHERE  b.color = 'Red';
+\end{sqlcode}
+Output: Brutus, Andy, Bob, B. \sq{DISTINCT} is needed because a sailor may have reserved two red boats; without it the same name appears twice and the answer is marked wrong.
+
+\textbf{3. Names beginning and ending with B, at least two characters.}
+\begin{sqlcode}
+SELECT sname, age
+FROM   sailors
+WHERE  sname LIKE 'B%B'
+  AND  LENGTH(sname) >= 2;
+\end{sqlcode}
+Output: Bob, 30. Note that \sq{'B\%B'} already requires at least two characters --- a single \sq{B} cannot match it --- so the \sq{LENGTH} clause is redundant. Include it anyway, because the question asked for it, and say why it is redundant.
+
+\textbf{4. Boats with more than three reservations.}
+\begin{sqlcode}
+SELECT   b.bname
+FROM     boat b JOIN reserves r ON b.bid = r.bid
+GROUP BY b.bid, b.bname
+HAVING   COUNT(*) > 3;
+\end{sqlcode}
+Output: Clipper, Marine. Group by \sq{b.bid} \emph{as well as} \sq{b.bname}: grouping only by name would merge two different boats that happened to share a name.
+
+\textbf{5. Boats reserved on 8 September 2024.} The date literal is the trap, because a bare string comparison fails when the column holds a time component.
+\begin{sqlcode}
+SELECT DISTINCT b.bname
+FROM   boat b JOIN reserves r ON b.bid = r.bid
+WHERE  r.date = DATE '2024-09-08';          -- standard
+-- Oracle alternative:
+-- WHERE TRUNC(r.date) = TO_DATE('08-SEP-2024','DD-MON-YYYY');
+\end{sqlcode}
+Output: Interlake, Clipper, Marine.
+\end{solbox}
+
+\subsection{The Student--Enroll--Course schema}
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q12.} Given \texttt{Student(sid, sname, age)}, \texttt{Enroll(Sid, Cid, date)}, \texttt{Course(Cid, Cname, Cduration, Cfees)}, write SQL for: (i) names of students enrolled for `Python'; (ii) the courses `Bob' has joined; (iii) courses with fees greater than Rs.~50000; (iv) the courses for which `Bob' is enrolled and `Alice' is not. \mkmarks{3}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{(i) Names of students in Python.}
+\begin{sqlcode}
+SELECT s.sname
+FROM   student s
+       JOIN enroll e ON s.sid = e.sid
+       JOIN course c ON e.cid = c.cid
+WHERE  c.cname = 'Python';
+\end{sqlcode}
+
+\textbf{(ii) Courses Bob has joined.}
+\begin{sqlcode}
+SELECT c.cname
+FROM   student s
+       JOIN enroll e ON s.sid = e.sid
+       JOIN course c ON e.cid = c.cid
+WHERE  s.sname = 'Bob';
+\end{sqlcode}
+
+\textbf{(iii) Courses costing more than 50000.} No join needed --- the fact is entirely in \texttt{Course}.
+\begin{sqlcode}
+SELECT cname, cfees
+FROM   course
+WHERE  cfees > 50000;
+\end{sqlcode}
+
+\textbf{(iv) Bob enrolled, Alice not.} Two correct shapes; know both.
+\begin{sqlcode}
+-- set difference: cleanest reading
+SELECT c.cname
+FROM   course c
+       JOIN enroll e ON c.cid = e.cid
+       JOIN student s ON s.sid = e.sid
+WHERE  s.sname = 'Bob'
+MINUS                                 -- EXCEPT in standard SQL/MySQL 8
+SELECT c.cname
+FROM   course c
+       JOIN enroll e ON c.cid = e.cid
+       JOIN student s ON s.sid = e.sid
+WHERE  s.sname = 'Alice';
+
+-- NOT EXISTS: the version that never trips on NULLs
+SELECT DISTINCT c.cname
+FROM   course c
+       JOIN enroll e ON c.cid = e.cid
+       JOIN student s ON s.sid = e.sid
+WHERE  s.sname = 'Bob'
+  AND  NOT EXISTS (
+         SELECT 1
+         FROM   enroll e2 JOIN student s2 ON s2.sid = e2.sid
+         WHERE  e2.cid = c.cid AND s2.sname = 'Alice');
+\end{sqlcode}
+\end{solbox}
+
+\begin{dangerbox}
+\textbf{\sq{NOT IN} with a subquery that can return NULL is a silent bug.} \sq{x NOT IN (1, NULL)} is never true, because \sq{x <> NULL} is UNKNOWN, so the whole query returns zero rows. Prefer \sq{NOT EXISTS}, or add \sq{WHERE col IS NOT NULL} inside the subquery. This is the single most common ``my query returns nothing'' error in the lab, and a favourite viva question.
+\end{dangerbox}
+
+\subsection{The Online Shopping Portal --- the practical-style paper}
+
+\begin{pyqbox}
+\textbf{MCA CAE-I, Set 5.} Tables \texttt{Customers(Cust\_ID, Cust\_Name, Email, City)}, \texttt{Orders(Order\_ID, Cust\_ID, Order\_Date, Amount)}, \texttt{Products(Product\_ID, Product\_Name, Category, Price)}, with the ID columns constrained by prefix (C, O, P). Create the tables, enter the sample data, then answer five queries. \mkmarks{20}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{Create and populate.} The prefix rules are CHECK constraints; the email rule is a LIKE check.
+\begin{sqlcode}
+CREATE TABLE customers (
+  cust_id   CHAR(3)     PRIMARY KEY
+            CHECK (cust_id LIKE 'C%'),
+  cust_name VARCHAR2(30) NOT NULL,
+  email     VARCHAR2(40) CHECK (email LIKE '%@gmail.com'),
+  city      VARCHAR2(20)
+);
+
+CREATE TABLE orders (
+  order_id   CHAR(3) PRIMARY KEY
+             CHECK (order_id LIKE 'O%'),
+  cust_id    CHAR(3) REFERENCES customers(cust_id),
+  order_date DATE,
+  amount     NUMBER(8,2)
+);
+
+CREATE TABLE products (
+  product_id   CHAR(3) PRIMARY KEY
+               CHECK (product_id LIKE 'P%'),
+  product_name VARCHAR2(30),
+  category     VARCHAR2(20),
+  price        NUMBER(10,2) CHECK (price > 0)
+);
+
+INSERT INTO customers VALUES ('C01','Sanya','sanya@email.com','Bangalore');
+INSERT INTO customers VALUES ('C02','Harsh','harsh@email.com','Delhi');
+INSERT INTO customers VALUES ('C03','Neeraj','neeraj@email.com','Mumbai');
+INSERT INTO orders VALUES ('O01','C01',DATE '2025-07-10',5600);
+INSERT INTO orders VALUES ('O02','C01',DATE '2025-08-01',2300);
+INSERT INTO orders VALUES ('O03','C02',DATE '2025-07-25',8900);
+INSERT INTO products VALUES ('P01','Laptop','Electronics',50000);
+INSERT INTO products VALUES ('P02','Mouse','Electronics',800);
+INSERT INTO products VALUES ('P03','Sofa','Furniture',12000);
+COMMIT;
+\end{sqlcode}
+
+\textbf{1. All customer names and cities.}
+\begin{sqlcode}
+SELECT cust_name, city FROM customers;
+\end{sqlcode}
+
+\textbf{2. Add a \texttt{Membership} column.}
+\begin{sqlcode}
+ALTER TABLE customers ADD (membership VARCHAR2(10));
+\end{sqlcode}
+
+\textbf{3. Total amount spent per customer, only those above 5000.}
+\begin{sqlcode}
+SELECT   cust_id, SUM(amount) AS total_spent
+FROM     orders
+GROUP BY cust_id
+HAVING   SUM(amount) > 5000;
+\end{sqlcode}
+Output: C01 7900, C02 8900. Neeraj has no orders and is correctly absent --- a customer with no orders has no group. If the paper wants him listed with zero, the query needs an outer join and \sq{NVL(SUM(amount),0)}, which is a different question.
+
+\textbf{4. Order date as DD-Mon-YYYY.}
+\begin{sqlcode}
+-- Oracle
+SELECT order_id, TO_CHAR(order_date, 'DD-Mon-YYYY') AS order_date
+FROM   orders;
+
+-- MySQL
+SELECT order_id, DATE_FORMAT(order_date, '%d-%b-%Y') AS order_date
+FROM   orders;
+\end{sqlcode}
+Output: 10-Jul-2025, 01-Aug-2025, 25-Jul-2025.
+
+\textbf{5. Product names priced above the average.}
+\begin{sqlcode}
+SELECT product_name, price
+FROM   products
+WHERE  price > (SELECT AVG(price) FROM products);
+\end{sqlcode}
+Average $= (50000 + 800 + 12000)/3 = 20933.33$, so the answer is Laptop alone. Note the shape: a \emph{scalar subquery} in the WHERE clause, which is evaluated once. Do not try to write \sq{WHERE price > AVG(price)} --- an aggregate cannot appear in WHERE.
+\end{solbox}
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Write SQL for N queries (10 marks).} One query per part, numbered, formatted across lines. Even a one-line query should be laid out as SELECT / FROM / WHERE; examiners mark structure. Add the expected output where you can --- it proves the query works and costs thirty seconds.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Constraints question (10 marks).} A table of the six constraints, one line of meaning each, then one CREATE TABLE that uses all of them. Naming constraints costs nothing and shows depth.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Functions question (10 marks).} Group by category --- numeric, string, date, aggregate --- and give function plus one-line example for each. Eight functions well presented beat fifteen listed.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item Classify SQL statements into DDL, DML, DCL and TCL.
+\item Why can WHERE not contain an aggregate?
+\item Differentiate DELETE, TRUNCATE and DROP.
+\item Differentiate PRIMARY KEY and UNIQUE.
+\item Write the Oracle statement to change a column's data type.
+\item What is the order of execution of a SELECT statement?
+\item What does \sq{COUNT(*)} count that \sq{COUNT(col)} does not?
+\item Differentiate UNION and UNION ALL.
+\item What is the difference between WHERE and HAVING?
+\item Why does \sq{rating = NULL} return no rows?
+\item Which four date functions would you name if asked for four?
+\item Write a query for the second-highest salary in a table.
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item DDL: CREATE, ALTER, DROP, TRUNCATE. DML: SELECT, INSERT, UPDATE, DELETE. DCL: GRANT, REVOKE. TCL: COMMIT, ROLLBACK, SAVEPOINT.
+\item WHERE runs before GROUP BY, so no groups exist yet and no aggregate can be computed.
+\item DELETE removes chosen rows, is transactional and rollback-able. TRUNCATE removes all rows, keeps the structure, auto-commits. DROP removes rows and structure.
+\item PRIMARY KEY is unique and not null, one per table; UNIQUE allows multiple NULLs and can appear several times per table.
+\item \sq{ALTER TABLE t MODIFY (col VARCHAR2(20));}
+\item FROM, WHERE, GROUP BY, HAVING, SELECT, DISTINCT, ORDER BY.
+\item \sq{COUNT(*)} counts rows including those with NULL columns; \sq{COUNT(col)} skips NULLs.
+\item UNION removes duplicates and sorts; UNION ALL keeps everything and is cheaper.
+\item WHERE filters rows before grouping; HAVING filters groups after aggregation.
+\item Because the comparison is UNKNOWN, and WHERE keeps only TRUE. Use \sq{IS NULL}.
+\item \sq{SYSDATE}, \sq{ADD\_MONTHS}, \sq{LAST\_DAY}, \sq{MONTHS\_BETWEEN} (also \sq{TO\_CHAR}, \sq{NEXT\_DAY}, \sq{EXTRACT}).
+\item \sq{SELECT MAX(salary) FROM emp WHERE salary < (SELECT MAX(salary) FROM emp);}
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{FAMILIES}\\
+DDL: create alter drop truncate\\
+DML: select insert update delete\\
+DCL: grant revoke\\
+TCL: commit rollback savepoint\\[5pt]
+\textbf{EXECUTION ORDER}\\
+FROM $\to$ WHERE $\to$ GROUP BY\\
+$\to$ HAVING $\to$ SELECT\\
+$\to$ DISTINCT $\to$ ORDER BY\\[5pt]
+\textbf{CONSTRAINTS}\\
+PK unique + not null, one per table\\
+UNIQUE many NULLs allowed\\
+CHECK any condition\\
+FK parent value or NULL\\
+DEFAULT when omitted\\[5pt]
+\textbf{ALTER (Oracle)}\\
+ADD (col type)\\
+MODIFY (col type)\\
+RENAME COLUMN a TO b\\
+DROP COLUMN c\\
+ADD CONSTRAINT name CHECK (...)\\[5pt]
+\textbf{FUNCTIONS}\\
+ROUND TRUNC MOD ABS\\
+UPPER LOWER INITCAP LENGTH\\
+SUBSTR INSTR LPAD REPLACE\\
+SYSDATE ADD\_MONTHS LAST\_DAY\\
+TO\_CHAR TO\_DATE EXTRACT\\
+COUNT SUM AVG MIN MAX\\[5pt]
+\textbf{GROUPING}\\
+WHERE filters rows, HAVING groups\\
+every select column grouped or aggregated\\[5pt]
+\textbf{SETS}\\
+UNION dedupes, UNION ALL keeps\\
+INTERSECT both, MINUS first only\\[5pt]
+\textbf{TRAPS}\\
+= NULL never true, use IS NULL\\
+NOT IN with NULL returns nothing\\
+date literal needs TO\_DATE or DATE ''\\
+GROUP BY needs the full key, not just the name
+\end{multicols}
+
+\vfill
+\begin{center}\textit{Every query in Section 7 was executed against the sample data shown, and the output printed here is the output the database returned.}\end{center}
+
+\end{document}

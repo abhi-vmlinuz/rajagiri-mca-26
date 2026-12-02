@@ -1,0 +1,270 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA103 -- Exam Overview and Past-Paper Analysis}
+
+\title{\textbf{Database Management Systems with SQL/PL-SQL}\\}
+\author{\large MCA103 Exam Preparation --- Overview, Past-Paper Analysis and Study Plan}
+\date{Exam: Wednesday 25 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{How to use this set.} Five module PDFs plus this overview. Every past-paper question we have is filed under the module it belongs to, so as you revise a module you can see exactly how it has been asked before. Section 6 is a twelve-day plan that fits around your other four exams; Section 7 is the fact sheet; Section 9 is the list of mistakes that cost the most marks.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{The five papers we have}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} p{0.09\textwidth} X}
+\toprule Paper & Marks & Format\\
+\midrule
+Sept 2024 CAE-I & 40 & 90 minutes. Section A and B, 10 marks each, with OR choices.\\
+Nov 2024 semester & 75 & 3 hours. Section A: any ten of twelve, 3 marks each. Section B: five questions of 9 marks, all compulsory.\\
+MCA CAE-I (Set 5) & 20 & Practical style: create three tables with constraints, insert sample data, then five queries.\\
+Sept 2026 CAE-I & 30 & 1 hour. Three sections of two questions, 10 marks each, with OR.\\
+Oct 2026 CAE-II & 20 & 40 minutes. Two sections, 10 marks each, with OR.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{The two most predictive papers} are the Sept 2026 CAE-I and the Oct 2026 CAE-II: same batch, same syllabus, and between them they cover Modules 1, 2, 4 and 5. The Nov 2024 semester paper is the only full-length model we have, so it is the one to attempt under time pressure.
+\end{exambox}
+
+\section{Marks by module}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.10\textwidth} X p{0.20\textwidth}}
+\toprule Module & Content & Papers hit\\
+\midrule
+1 & Introduction, DBMS versus files, users and DBA, relational model, ER modelling and reduction, ACID & 5 of 5\\
+2 & Functional dependencies, closures, minimal cover, normalisation 1NF--5NF, decomposition & 4 of 5\\
+3 & SQL DDL, constraints, DML, functions, grouping, set operations & 5 of 5\\
+4 & Joins, subqueries, views, TCL/DCL, cursors, procedures, triggers & 4 of 5\\
+5 & MS Access forms, validation, linked tables, the SDG project & 2 of 5\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Module 3 carries the most marks overall} because two papers are almost entirely SQL, and every other paper has a query question. \textbf{Modules 1 and 2 are where the sure marks are} --- the ER-to-tables question and the normalisation question are both fully mechanical. Module 5 is only 20 marks across all five papers, but it is 10 marks in the most recent CAE-II and it is the project module.
+
+\section{The recurring questions, module by module}
+
+\subsection{Module 1}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Paper & Question\\
+\midrule
+Sept 2024 & ER diagram for a purchase-and-sale company, reduce to tables.\\
+Sept 2026 & ER diagram for the Motor Vehicle Branch, map cardinalities, reduce to tables, document assumptions.\\
+Sept 2024 & Types of database users and the role of a DBA.\\
+Sept 2026 & Types of database users and the role of a DBA.\\
+Nov 2024 & Types of database users.\\
+Sept 2024 & Need for integrity constraints, two in detail.\\
+Nov 2024 & When are integrity constraints enforced?\\
+Nov 2024 & ER symbols: weak entity, derived, multivalued, relationship, primary key.\\
+Nov 2024 & Disadvantages of file processing systems.\\
+Nov 2024 & Role of the query processor.\\
+Nov 2024 & Conflict serialisability (transaction chapter).\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Module 2}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Paper & Question\\
+\midrule
+Nov 2024 & Compute the minimal cover of $A \to B$, $ABCD \to E$, $EF \to GH$, $ACDF \to EG$.\\
+Nov 2024 & Lossless or lossy: $R$ into $R_1, R_2, R_3$ with three FDs.\\
+Sept 2026 & Highest normal form of $R(ABCDEF)$ with six FDs.\\
+Sept 2026 & List the normal forms and illustrate attribute closure.\\
+Nov 2024 & Eliminate trivial dependencies, with an example.\\
+Nov 2024 & Anomalies caused by redundancy (inside the NF question).\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Module 3}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Paper & Question\\
+\midrule
+Sept 2024 & Five SQL queries on Sailors--Boats--Reserves.\\
+Nov 2024 & Four SQL queries on Student--Enroll--Course.\\
+Nov 2024 & Four ALTER TABLE operations on a Bank table.\\
+Nov 2024 & Name a constraint; give a CHECK constraint a name.\\
+Nov 2024 & Four date manipulation functions.\\
+Sept 2026 & ADD, RENAME, MODIFY, DROP with ALTER TABLE.\\
+Sept 2026 & NOT NULL, UNIQUE, DEFAULT, CHECK, PRIMARY KEY, FOREIGN KEY.\\
+Sept 2024 & GROUP BY--HAVING, LIKE, and DDL statements.\\
+P5 practical & Create three tables with prefix CHECK constraints, insert data, five queries.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Modules 4 and 5}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Paper & Question\\
+\midrule
+Oct 2026 & Need for querying multiple tables; joins with examples.\\
+Oct 2026 & Trigger types by timing and event, with BEFORE/AFTER examples.\\
+Nov 2024 & Types of subqueries with examples.\\
+Nov 2024 & Significance of TCL and DCL commands.\\
+Nov 2024 & Implicit cursor to show rows updated.\\
+Nov 2024 & Steps of an explicit cursor.\\
+Nov 2024 & Explicit cursor for palindrome names.\\
+Nov 2024 & Trigger preventing updates during specific hours.\\
+Oct 2026 & Purpose of forms in MS Access; controls and features.\\
+Oct 2026 & Linked tables versus tables stored in the Access database.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The five things that are almost certain}
+
+\begin{enumerate}
+\item \textbf{ER diagram, reduced to tables.} Two of five papers, always 10 marks, always with a scenario and always with the same seven rules. Guaranteed.
+\item \textbf{Database users and the DBA.} Three of five papers, in both the CAE and the semester paper. It is a memorised list and it takes four minutes to write.
+\item \textbf{A set of five SQL queries on a schema given in the question.} Every paper. The schema is always three tables with obvious joins.
+\item \textbf{A normalisation question}, in one of two shapes: ``compute the minimal cover'' or ``find the highest normal form''. Both are set algebra with a fixed procedure.
+\item \textbf{One PL/SQL question}, in one of four shapes: implicit cursor, explicit cursor, trigger, or procedure/function. The templates are five pages each and interchangeable.
+\end{enumerate}
+
+\section{Where the marks are}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} c X}
+\toprule Type & Weight & Preparation\\
+\midrule
+Diagram (ER) & 10 & Practise four scenarios to time. The drawing is half the marks; the assumptions are the other half.\\
+Procedure / calculation & 9--10 & Minimal cover, highest normal form, lossless test. Show every step.\\
+Write SQL & 10--20 & Layout beats brevity. Show the expected output.\\
+Code (PL/SQL) & 9 & Reproduce a template exactly, then change the condition.\\
+Comparison table & 3--10 & Users/DBA, joins, linked versus local, procedure versus function.\\
+Definition / list & 3 & Constraints, normal forms, controls, ACID.\\
+Short notes & 3 & Any of the above, compressed to four lines.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Twelve-day plan, 13 to 25 November}
+
+The DBMS paper is last, after four others, so the plan front-loads the two mechanical modules and saves SQL practice for the gaps.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.13\textwidth} p{0.12\textwidth} X}
+\toprule Day & Module & Work\\
+\midrule
+Fri 13 Nov & 1 & Read Module 1. Draw both past-paper ER diagrams from the scenarios, then compare with the solutions.\\
+Sat 14 Nov & 2 & Read Module 2. Do the minimal cover and the $R(ABCDEF)$ normal-form question by hand, twice.\\
+Sun 15 Nov & 3 & Read Module 3. Write all fourteen past-paper queries on paper, without looking.\\
+Mon 16 Nov & --- & MCA101 exam. No DBMS.\\
+Tue 17 Nov & --- & CNIA revision.\\
+Wed 18 Nov & --- & CNIA exam.\\
+Thu 19 Nov & 4 & Read Module 4 up to views. Write the joins and subquery examples from memory.\\
+Fri 20 Nov & --- & MCA105 exam.\\
+Sat 21 Nov & 4 and 5 & Read the PL/SQL half of Module 4 and all of Module 5. Copy the five PL/SQL templates once each.\\
+Sun 22 Nov & All & Sit the Nov 2024 paper in three hours, closed book. Mark it honestly.\\
+Mon 23 Nov & --- & MCA102 exam.\\
+Tue 24 Nov & All & Only the last-minute page of each module, plus Section 7. Fix whatever the mock paper exposed.\\
+Wed 25 Nov & --- & MCA103 exam.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Exam technique, in three lines.} For an ER question, write the assumptions before you draw. For normalisation, write the closure computation even if you can see the answer. For SQL, lay the query out across four lines and add the output --- presentation and evidence are marks.
+\end{exambox}
+
+\section{Fact sheet}
+
+\subsection{Module 1 and Module 2}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} X}
+\toprule Item & Rule\\
+\midrule
+Keys & superkey $\supset$ candidate key $\supset$ primary key\\
+1:1 relationship & foreign key on the total-participation side\\
+1:N relationship & foreign key on the N side, never a new table\\
+M:N relationship & new table, composite key of both foreign keys\\
+Weak entity & owner key $+$ partial key is the primary key\\
+Multivalued attribute & separate table, owner key $+$ value\\
+Attribute closure & start $X$; add RHS when LHS is inside; repeat\\
+Superkey test & $X$ is a superkey iff $X^+ = R$\\
+FD implication & $X \to Y$ follows iff $Y \subseteq X^+$\\
+Minimal cover & split RHS $\to$ drop extraneous LHS $\to$ drop redundant FDs\\
+2NF & no non-prime attribute depends on part of a key\\
+3NF & every determinant is a superkey, or the dependent is prime\\
+BCNF & every determinant is a superkey\\
+4NF & every non-trivial MVD's left side is a superkey\\
+5NF & every join dependency is implied by the candidate keys\\
+Lossless binary test & common attributes determine one fragment\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Modules 3 to 5}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} X}
+\toprule Item & Rule or syntax\\
+\midrule
+Execution order & FROM, WHERE, GROUP BY, HAVING, SELECT, DISTINCT, ORDER BY\\
+Add column & \sq{ALTER TABLE t ADD (c VARCHAR2(20));}\\
+Change type & \sq{ALTER TABLE t MODIFY (c VARCHAR2(20));}\\
+Drop column & \sq{ALTER TABLE t DROP COLUMN c;}\\
+`\sq{> ANY}' & greater than the minimum; `\sq{> ALL}' greater than the maximum\\
+\sq{COUNT(*)} versus \sq{COUNT(c)} & rows versus non-null values of c\\
+\sq{UNION} versus \sq{UNION ALL} & removes duplicates versus keeps them\\
+Cursor steps & DECLARE, OPEN, FETCH, test \sq{\%NOTFOUND}, CLOSE\\
+Trigger syntax & \sq{BEFORE UPDATE OF col ON t FOR EACH ROW}\\
+Trigger pseudo-records & \sq{:NEW} on insert, \sq{:OLD} on delete, both on update\\
+Form validation & mask checks shape, rule checks value\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{The six diagrams to be able to draw}
+
+\begin{enumerate}
+\item An ER diagram with the full symbol set: entity, weak entity, attribute, key, multivalued, derived, relationship, identifying relationship, total participation.
+\item The three-schema architecture: physical, logical, view, with the two arrows labelled logical and physical data independence.
+\item An ER diagram for a scenario you have not seen before --- practise with health camp, library, hostel, canteen, bus pass.
+\item The relational schema after reduction, with primary keys underlined and foreign keys marked.
+\item A form layout sketch: header with buttons, detail with labelled controls, footer with a total, and a subform box.
+\item The normalisation flow for one table: 1NF $\to$ 2NF $\to$ 3NF with the dependency you decomposed on at each arrow.
+\end{enumerate}
+
+\section{Common mistakes that cost marks}
+
+\begin{enumerate}
+\item Making a separate table for a 1:N relationship. Only M:N gets its own table.
+\item Omitting the assumptions paragraph in an ER question. That is up to four marks.
+\item Stopping at the first candidate key when finding the highest normal form. You need all of them to know which attributes are prime.
+\item Saying ``the relation is in 2NF'' because the left side looks partial, without checking whether the dependent is non-prime.
+\item Declaring a decomposition lossy because it ``loses rows''. Lossy means the join invents rows.
+\item Deleting redundant FDs before removing extraneous left-hand attributes in a minimal cover.
+\item Using \sq{WHERE COUNT(*) > 3} instead of HAVING.
+\item Writing \sq{= NULL} instead of \sq{IS NULL}.
+\item Using \sq{NOT IN} over a subquery that can return NULL, then wondering why the answer is empty.
+\item Forgetting \sq{DISTINCT} when a join can duplicate names.
+\item Writing a trigger that references \sq{:NEW} at statement level, or \sq{:OLD} in an INSERT trigger.
+\item Confusing a validation rule with an input mask, or claiming Access can enforce referential integrity across a linked table.
+\item Answering a comparison question in prose instead of a table.
+\end{enumerate}
+
+\vfill
+\begin{center}\textit{The two numerical answers in this set were computed and cross-checked: the minimal cover is $\{A \to B,\ ACD \to E,\ EF \to GH\}$ and $R(ABCDEF)$ reaches exactly 3NF with candidate keys $ADF$, $ABCF$ and $ACEF$. Every SQL query was executed against sample data and the printed output is what the database returned.}\end{center}
+
+\end{document}

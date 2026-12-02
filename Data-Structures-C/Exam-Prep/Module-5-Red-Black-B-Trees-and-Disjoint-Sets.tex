@@ -1,0 +1,308 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA102 -- Module 5: Red-Black Trees, B-Trees and Disjoint Sets}
+
+\title{\textbf{Module 5: Red-Black Trees, B-Trees and Disjoint Sets}\\}
+\author{\large The five colour rules, multiway search for disk storage,\\[2pt]
+B+ trees in databases, and the union-find structure}
+\date{Exam: Monday 23 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 5.1 to 5.3: advanced data structures --- red-black tree properties; B-trees in secondary storage, the basic operations on B-trees (searching, creating an empty node, splitting on insertion, inserting and deleting a key), the definition and structure of B+ trees; and data structures for disjoint sets --- set operations, the linked-list representation of disjoint sets, and disjoint-set forests.
+
+\textbf{The easiest ten marks in the subject.} Nothing here is programmed in the exam; every question is properties, comparison and one small numeric. The Oct 2026 CAE-II asked for red-black properties as a full 10 marks; the Oct 2024 paper asked for B versus B+ and the disjoint-set operations.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{Red-black trees}
+
+\begin{pyqbox}
+\textbf{Oct 2026 CAE-II Q2A.} Explain the properties of red-black trees. \mkmarks{10}
+
+\textbf{Oct 2024 Q1.} Define a red-black tree. \mkmarks{3}
+\end{pyqbox}
+
+A \textbf{red-black tree} is a self-balancing binary search tree in which every node carries one extra bit, its colour, and five rules keep the height logarithmic. It is the structure behind \sq{std::map} in C++, \sq{TreeMap} in Java, and the Linux kernel's scheduling and memory trees.
+
+\textbf{The five properties --- numbered, because the marks are per rule:}
+
+\begin{enumerate}
+\item Every node is either \textbf{red} or \textbf{black}.
+\item The \textbf{root} is black.
+\item Every \textbf{leaf} (\sq{NIL}) is black.
+\item A \textbf{red node has only black children} --- equivalently, no two red nodes are adjacent, so every path has no two consecutive reds.
+\item Every path from a node to its descendant \sq{NIL} leaves contains the \textbf{same number of black nodes}. This number is the node's \emph{black height}.
+\end{enumerate}
+
+\textbf{Why those rules give balance.} Property 4 means reds can never chain, so at least half the nodes on any path are black; property 5 means every path has the same black count. Together they force the longest path to be at most twice the shortest, so the height is at most $2\log_2(n+1)$ --- logarithmic, hence $O(\log n)$ search, insert and delete.
+
+\subsection{Insertion, in outline}
+
+Insert as in a BST and colour the new node \textbf{red}. Red preserves property 5 (no black count changes) but may break property 4 if the parent is also red. Three repair cases then apply, decided by the colour of the uncle:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} X}
+\toprule Case & Action\\
+\midrule
+Uncle red & Recolour parent and uncle black, grandparent red, and continue upward from the grandparent.\\
+Uncle black, node is an ``inner'' grandchild & Rotate at the parent to make it an outer grandchild, then apply the next case.\\
+Uncle black, node is an ``outer'' grandchild & Rotate at the grandparent and recolour parent and grandparent.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Finally colour the root black, which restores property 2. The process is at most $O(\log n)$ recolourings and at most two rotations --- fewer rotations than AVL, which is the practical reason red-black trees are preferred in libraries.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X X}
+\toprule Basis & AVL tree & Red-black tree\\
+\midrule
+Balance rule & $|\mathrm{BF}| \le 1$ at every node & Five colour rules; black height equal\\
+Height bound & $\approx 1.44\log_2 n$ & $\le 2\log_2(n+1)$ --- looser\\
+Search & Slightly faster (shorter tree) & Slightly slower\\
+Insert rotations & Up to $O(\log n)$ & At most 2, plus recolouring\\
+Extra storage & One height/balance integer & One colour bit\\
+Used by & Memory-resident indexes & \sq{std::map}, \sq{TreeMap}, kernel, databases\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The one-line answer to ``why not always AVL?''}: AVL gives a shorter tree and faster lookups, but pays with more rotations on insertion; red-black gives up a little height for cheaper updates, which suits write-heavy workloads.
+
+\section{B-trees}
+
+A \textbf{B-tree} is a multiway search tree designed for \emph{secondary storage}. The key idea: a disk read costs thousands of times more than a comparison, so you want each node to fill one disk block and hold many keys, which keeps the tree shallow. A B-tree of order 101 with a million keys is three levels deep --- three disk reads.
+
+\textbf{Definition (order $m$):}
+\begin{enumerate}
+\item Every node has at most $m$ children (and $m-1$ keys).
+\item Every node except the root has at least $\lceil m/2 \rceil$ children.
+\item The root has at least two children unless it is a leaf.
+\item All leaves are at the same level.
+\item Keys inside a node are sorted; a node with $k$ keys has $k+1$ child pointers, and the subtrees between them hold keys in the corresponding ranges.
+\end{enumerate}
+
+\begin{pyqbox}
+\textbf{Oct 2024 Q9.} A B+ tree can contain a maximum of 7 pointers in a node. What is the minimum number of keys in leaves? \mkmarks{3}
+\end{pyqbox}
+
+\begin{solbox}
+With a maximum of 7 pointers, the order is $m = 7$. A leaf then holds between $\lceil m/2 \rceil - 1 = 4 - 1 = 3$ and $m - 1 = 6$ keys.
+
+\textbf{Answer: 3 keys.} The general formula is $\lceil m/2 \rceil - 1$, and stating the formula is worth more than the number.
+\end{solbox}
+
+\subsection{Search}
+
+Search starts at the root and compares the key with the node's sorted keys; if it is not there, the comparison chooses the child pointer to descend. Cost is $O(\log_m n)$ node visits, each costing one disk read.
+
+\subsection{Creating an empty node and inserting}
+
+Insertion always happens at a \textbf{leaf}, because that is where the key's range leads. The leaf is found, the key is inserted in sorted position, and then:
+
+\begin{enumerate}
+\item If the leaf has room (fewer than $m-1$ keys), done.
+\item If it overflows, \textbf{split} it: the median key moves up to the parent, the lower half stays, the upper half becomes a new node.
+\item If the parent then overflows, split it too --- the median rises again.
+\item If the root splits, the median becomes a new root and the tree grows one level. \emph{This is the only way a B-tree grows in height}, and it is why all leaves stay at the same level.
+\end{enumerate}
+
+\subsection{Deletion}
+
+Delete the key from its leaf, then repair an underflow (fewer than $\lceil m/2 \rceil - 1$ keys):
+\begin{enumerate}
+\item \textbf{Borrow} from a sibling if it has a spare key, rotating through the parent.
+\item Otherwise \textbf{merge} the node with a sibling and pull the parent's separating key down.
+\item If the parent underflows, repeat upward; a merge at the root shortens the tree by one level.
+\end{enumerate}
+
+\textbf{The consequence worth stating:} deletion may reduce the height, insertion may increase it, and both happen only at the root --- so the tree is always perfectly balanced.
+
+\section{B+ trees}
+
+\begin{pyqbox}
+\textbf{Oct 2024 Q17(b).} Differentiate B trees with B+ trees and which is mostly preferred. \mkmarks{9}
+\end{pyqbox}
+
+A \textbf{B+ tree} is a B-tree in which \textbf{all keys are duplicated in the leaves} and the internal nodes hold only keys for routing. The leaves are additionally linked into a chain.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X X}
+\toprule Basis & B-tree & B+ tree\\
+\midrule
+Where data lives & In every node & Only in leaves; internal nodes are an index\\
+Key duplication & None & Internal keys repeat in the leaves\\
+Leaf links & None & Leaves chained for range scans\\
+Search cost & May end at any level & Always ends at a leaf, so uniform\\
+Range queries & Awkward, needs inorder traversal & Trivial: find the start, follow the chain\\
+Space per key & Less (one copy) & More (keys duplicated)\\
+Fan-out & Slightly lower & Higher, since internal nodes hold no data\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Which is preferred, and why:} the \textbf{B+ tree}, for every database and file system. Two reasons carry the marks: (1) \emph{uniform search cost} --- every lookup ends at a leaf, so performance is predictable; (2) \emph{efficient range queries} --- the linked leaves let you scan a range without revisiting internal nodes. A higher fan-out also means a shallower tree, hence fewer disk reads.
+
+In practice: MySQL's InnoDB and PostgreSQL use B+ trees for their indexes; NTFS and ext4 use B-trees for directory metadata. Saying which system uses which is the difference between a definition and an answer.
+
+\section{Disjoint sets}
+
+\begin{pyqbox}
+\textbf{Oct 2024 Q17(a).} Explain the operations performed on disjoint sets. \mkmarks{9}
+\end{pyqbox}
+
+A \textbf{disjoint-set} structure (union-find) maintains a collection of non-overlapping sets under three operations:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X X}
+\toprule Operation & Meaning & Naive cost\\
+\midrule
+\sq{makeSet(x)} & Create a singleton $\{x\}$ & $O(1)$\\
+\sq{find(x)} & Return the representative (name) of $x$'s set & $O(n)$ worst\\
+\sq{union(x, y)} & Merge the two sets into one & $O(n)$ worst\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The invariant is that the sets are disjoint: every element is in exactly one, so the structure is really a partition of $n$ elements. It is used by \textbf{Kruskal's minimum spanning tree} (which is why the module ends here), by connected-component detection in images and networks, and by any equivalence-class problem.
+
+\subsection{Linked-list representation}
+
+Each set is a linked list whose head is the representative. Every node points to the head, so \sq{find} is $O(1)$; \sq{union} is done by splicing the shorter list onto the longer and updating its pointers, which is $O(\min(|A|,|B|))$. Because a node can be in the smaller list at most $\log n$ times, the total cost of $n$ unions is $O(n \log n)$.
+
+\textbf{Weighted-union heuristic:} always append the shorter list to the longer. Doing it the other way round gives $O(n^2)$.
+
+\subsection{Disjoint-set forest}
+
+Each set is a tree, the root is the representative, and the parent pointer replaces the head pointer:
+
+\begin{ccode}
+int parent[MAX];
+void makeSet(int x) { parent[x] = x; }
+
+int find(int x)
+{
+    while (parent[x] != x) x = parent[x];
+    return x;
+}
+
+void unionSets(int a, int b)
+{
+    int ra = find(a), rb = find(b);
+    if (ra != rb) parent[ra] = rb;
+}
+\end{ccode}
+
+Two refinements turn a chain into a nearly flat tree:
+
+\begin{enumerate}
+\item \textbf{Union by rank (or size):} attach the shallower root under the deeper one, so height grows only logarithmically. Without it a sequence of unions can build a chain and \sq{find} becomes $O(n)$.
+\item \textbf{Path compression:} during \sq{find}, point every node on the path directly at the root. The tree flattens as it is queried.
+\end{enumerate}
+
+\begin{ccode}
+int findCompressed(int x)
+{
+    if (parent[x] != x)
+        parent[x] = findCompressed(parent[x]);   /* compress on the way up */
+    return parent[x];
+}
+\end{ccode}
+
+\begin{rememberbox}
+\textbf{The complexity result worth quoting.} With union by rank \emph{and} path compression, a sequence of $m$ operations on $n$ elements costs $O(m\,\alpha(n))$, where $\alpha$ is the inverse Ackermann function --- effectively a constant, never above 4 for any conceivable $n$. Union by rank alone gives $O(\log n)$ per operation, and the linked-list version gives $O(\log n)$ amortised. Stating $\alpha(n)$ is the mark that separates a good answer from a textbook paragraph.
+\end{rememberbox}
+
+\textbf{Kruskal's algorithm}, to make the connection explicit: sort the edges by weight, then for each edge call \sq{find} on both endpoints; if they are in different sets, take the edge and \sq{union} them. If they are already in the same set, the edge would form a cycle and is discarded. That is the entire algorithm, and the disjoint-set structure is what makes it near-linear.
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Red-black properties (10 marks).} Number the five rules and add one sentence each on what it prevents. Then one paragraph on why the rules imply $height \le 2\log_2(n+1)$, then the AVL comparison table. Do not attempt rotation cases unless asked --- the marks are in the rules.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{B versus B+ (9 marks).} The comparison table, then the verdict in one line with the two reasons (uniform search, range scans), then a sentence naming real systems.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Disjoint sets (9 marks).} The three operations, the two representations, the two heuristics, the complexity line with $\alpha(n)$, and Kruskal as the application.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item State the five red-black properties.
+\item Why do the five rules bound the height by $2\log_2(n+1)$?
+\item What is black height?
+\item Give two differences between red-black and AVL trees.
+\item Define the order of a B-tree.
+\item Why are B-trees used for secondary storage rather than binary trees?
+\item Where does a new key always enter a B-tree?
+\item What happens when the root of a B-tree splits?
+\item A B+ tree allows at most 7 pointers per node. Minimum keys per leaf?
+\item Give two reasons B+ trees are preferred over B-trees.
+\item Name the three disjoint-set operations.
+\item What does union by rank prevent?
+\item What does path compression do?
+\item Give the complexity with both heuristics, and the algorithm that uses them.
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item Every node red or black; root black; leaves black; no red node has a red child; equal black height on every path.
+\item Reds cannot chain, so at least half of any path is black; equal black height then forces the longest path to be at most twice the shortest.
+\item The number of black nodes on any path from a node down to a leaf, excluding the node itself.
+\item Height bound $1.44\log_2 n$ versus $2\log_2(n+1)$; AVL needs more rotations on insert.
+\item The maximum number of children a node may have.
+\item Disk reads dominate; many keys per node means a shallow tree and few reads.
+\item At a leaf.
+\item The median rises into a new root, so the tree grows one level and stays balanced.
+\item $\lceil m/2 \rceil - 1 = 3$.
+\item Uniform search cost, since every lookup ends at a leaf; efficient range queries through the linked leaves.
+\item \sq{makeSet}, \sq{find}, \sq{union}.
+\item Chains: it keeps the tree height logarithmic instead of linear.
+\item Points every node on a find path directly at the root, flattening the tree.
+\item $O(m\,\alpha(n))$; Kruskal's minimum spanning tree.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{RED-BLACK}\\
+red or black; root black\\
+leaves black; no red-red\\
+equal black height\\
+height $\le 2\log_2(n+1)$\\
+insert: recolour, then 2 rotations\\[5pt]
+\textbf{AVL vs RB}\\
+AVL shorter, more rotations\\
+RB looser, cheaper updates\\[5pt]
+\textbf{B-TREE}\\
+order $m$: $\le m$ children\\
+$\ge \lceil m/2\rceil$ children\\
+all leaves same level\\
+insert at leaf, split median up\\
+grows only at the root\\[5pt]
+\textbf{B+ TREE}\\
+data only in leaves\\
+leaves linked $\to$ range scans\\
+every search ends at a leaf\\
+minimum keys $\lceil m/2\rceil - 1$\\[5pt]
+\textbf{DISJOINT SETS}\\
+makeSet, find, union\\
+list: head pointer, weighted union\\
+forest: parent pointer\\
+union by rank + path compression\\
+$O(m\,\alpha(n))$, used by Kruskal
+\end{multicols}
+
+\vfill
+\begin{center}\textit{The B+ minimum-key formula gives 3 for 7 pointers, and that is the only numeric in this module. Everything else is rules and tables --- which is why this is the cheapest module to revise on the last day.}\end{center}
+
+\end{document}

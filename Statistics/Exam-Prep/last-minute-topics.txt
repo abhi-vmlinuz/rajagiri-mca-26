@@ -1,0 +1,69 @@
+measures of probablity - all 4 with one example
+types of event
+addition theorem
+conditional probability
+multiplication theorem
+bayes theorem
+basics of counting:
+	- addition rule
+	- multiplication rule
+permutations with and without repetitions
+combinations
+pigeonhole principle - both equations
+exclusion-inclusion principle
+mathematical induction - n(n+1)/2
+mean:
+	- individual series
+	- discrete series
+	- continuous series
+		: midpoint = lower + upper limit / 2
+		SigmaF x m / n
+Median:
+	sort in ascending order:
+	- invidvidual series:
+		odd: n+1/2
+		even: (n/2 + n+1/2)/
+	- discrete series:
+		cumulative frequency (cf)
+		x value corresponding to the cf 
+		n+1/2 -> find the right cf class: then note down the X value which is the median
+	- continuous series:
+		Median = L +(n/2 -cf / f ) x h
+mean deviation:
+	MDaboutMean:
+		Sigma | X - X' | / n
+		coefficient = MDaboutMean / Mean
+	MDaboutMedian:
+		Sigma | X - M | / n
+Quartiles:
+	Sort the datas in Ascending
+	Q1 = N+1/4th term
+	Q2 = 2(N+1)/4th term
+	Q3 = 3(N+1)/4th term
+
+Inter Quartile Range:
+	Q3 - Q1
+Quartile Deviation:
+	IQR / 2
+	Q3 - Q1 / 2
+	coefficient of Quartile Deviation: Q3 - Q1 / Q3 + Q1
+
+Variance:
+	Sigma | (X - X')^2 | / N
+Standard Deviation:
+	Root of Sigma | X - X' ^ 2 | / N
+
+bivariate distributions / Joint PMF
+
+Expected Value:
+workout 2 examples from PYQ
+
+Binomial Distribution
+Poisson Distribution
+spearman's rank correlation:
+	- rank given
+	- ranks are not given
+proposition symbols with Truth table
+converse inverse contrapositive with example
+rules of inference
+important laws: such as de morgrans distributive associative, identity, implication and so on

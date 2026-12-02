@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPU Scheduling — Reference Sheet | MCA105</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<div class="page">
+
+<p class="eyebrow">Reference · Module 2</p>
+<h1>CPU Scheduling</h1>
+<p class="subtitle">Everything in the syllabus, compressed to what you actually need at the exam desk.</p>
+
+<div class="box note">
+<span class="label">How to use this</span>
+<p>This is the sheet you re-read the night before. It is not a lesson. For the first pass through the mechanics, work through <a href="../lessons/0001-fcfs-and-sjf.html">Lesson 1</a> and <a href="../lessons/0002-srtf-rr-priority.html">Lesson 2</a>.</p>
+</div>
+
+<h2><span class="num">1</span>The universal method</h2>
+
+<p>Every scheduling numerical in every paper — FCFS, SJF, SRTF, RR, priority — is solved by the same three steps. The algorithm only decides <em>who goes next</em>.</p>
+
+<ol class="steps">
+<li><strong>Draw the timeline.</strong> A row of boxes, each labelled with a process name, with the start and end time under it. Leave a hatched gap where the CPU is idle.</li>
+<li><strong>Read completion times off the timeline.</strong> The <em>end</em> time of a process's <em>last</em> box is its CT. Nothing else is the CT.</li>
+<li><strong>Fill the table.</strong> TAT = CT − AT, then WT = TAT − BT. Add the column, divide by <em>n</em>.</li>
+</ol>
+
+<div class="box good">
+<span class="label">The four formulas</span>
+<p>
+<code>TAT = CT − AT</code> &nbsp;·&nbsp; <code>WT = TAT − BT</code><br>
+<code>avg WT = Σ WT / n</code> &nbsp;·&nbsp; <code>avg TAT = Σ TAT / n</code>
+</p>
+<p>Equivalent to WT = CT − AT − BT. Use both; they cross-check each other.</p>
+</div>
+
+<div class="box trap">
+<span class="label">Where marks actually go</span>
+<p>The Gantt chart is worth more than the final average. An examiner can see a correct method in a correct chart even if you slip on one subtraction. A bare number with no chart scores almost nothing.</p>
+</div>
+
+<h2><span class="num">2</span>The six algorithms, side by side</h2>
+
+<table>
+<thead>
+<tr><th>Algorithm</th><th>Selection rule</th><th>Preemptive?</th><th>Known for</th></tr>
+</thead>
+<tbody>
+<tr><td>FCFS</td><td>Arrival order</td><td>No</td><td>Convoy effect</td></tr>
+<tr><td>SJF</td><td>Shortest burst</td><td>No</td><td>Optimal avg WT</td></tr>
+<tr><td>SRTF</td><td>Shortest <em>remaining</em></td><td>Yes</td><td>SJF + preemption</td></tr>
+<tr><td>RR</td><td>Circular, fixed quantum</td><td>Yes</td><td>Bounded response time</td></tr>
+<tr><td>Priority</td><td>Highest priority</td><td>Either</td><td>Starvation → ageing</td></tr>
+<tr><td>MLQ / MLFQ</td><td>Queue tier, then rule</td><td>Either</td><td>Fixed queues vs moving queues</td></tr>
+</tbody>
+</table>
+
+<h2><span class="num">3</span>FCFS — First Come First Served</h2>
+
+<p>A plain FIFO queue. The process that arrived first runs to completion. Non-preemptive: once it starts, it is not interrupted.</p>
+
+<ul class="rule-list">
+<li><b>Strength</b> Trivial to implement, zero scheduling overhead, no starvation.</li>
+<li><b>Weakness</b> <strong>Convoy effect</strong> — one long CPU-bound job at the head delays every short job behind it, including I/O-bound jobs that would have released the CPU quickly.</li>
+<li><b>Exam tell</b> If the question gives arrival times, the order is arrival order and ties break by process number.</li>
+</ul>
+
+<div class="box note">
+<span class="label">Convoy effect, in one sentence</span>
+<p>If a burst of 100 units arrives just before five bursts of 1 unit, the five short jobs wait 100, 101, 102, 103 and 104 units for a CPU they barely use. Average waiting time explodes because of ordering, not load.</p>
+</div>
+
+<h2><span class="num">4</span>SJF — Shortest Job First</h2>
+
+<p>At each dispatch point, choose the ready process with the smallest burst time. Non-preemptive: the chosen process runs to completion.</p>
+
+<div class="box good">
+<span class="label">Why SJF is optimal</span>
+<p>Moving a shorter job ahead of a longer one reduces the waiting time of the short job by more than it increases the waiting time of the long one. Repeating this swap argument shows SJF minimises average waiting time over all non-preemptive schedules. This is a standard 3-mark proof; state the swap argument, not just the claim.</p>
+</div>
+
+<ul class="rule-list">
+<li><b>Weakness</b> Needs burst times in advance, which are not knowable; estimated by exponential averaging of past CPU bursts.</li>
+<li><b>Weakness</b> <strong>Starvation</strong> — a long job can be overtaken forever by a stream of short arrivals.</li>
+<li><b>Exam tell</b> At t = 0, only processes with AT = 0 are candidates. Do not consider a process that has not arrived.</li>
+</ul>
+
+<h2><span class="num">5</span>SRTF — Shortest Remaining Time First</h2>
+
+<p>The preemptive version of SJF. At <em>every</em> arrival, compare the new process's burst against the <em>remaining</em> time of the running process. If the newcomer is shorter, preempt.</p>
+
+<div class="box trap">
+<span class="label">The three SRTF traps</span>
+<ol>
+<li>Compare against <strong>remaining</strong> time, never original burst time.</li>
+<li>Check at <strong>every arrival time</strong>, not only at completion points.</li>
+<li>A process that is preempted keeps its remaining time and rejoins the pool. It does not restart.</li>
+</ol>
+</div>
+
+<h2><span class="num">6</span>Round Robin</h2>
+
+<p>Every ready process gets the CPU for one <strong>time quantum</strong> <code>q</code>, then goes to the back of the queue. Preemptive by timer.</p>
+
+<table>
+<thead><tr><th>Quantum</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td>Very small</td><td>Many context switches; overhead dominates; throughput falls</td></tr>
+<tr><td>Very large</td><td>Degenerates to FCFS; response time for short jobs suffers</td></tr>
+<tr><td>Rule of thumb</td><td>Large enough that 80% of CPU bursts finish within one quantum</td></tr>
+</tbody>
+</table>
+
+<div class="box trap">
+<span class="label">RR queue discipline</span>
+<p>A newly arriving process joins the ready queue <em>before</em> the preempted process is re-queued. Get this backwards and every subsequent timeline is wrong. Also: a process that finishes exactly at a quantum boundary does <strong>not</strong> rejoin the queue.</p>
+</div>
+
+<h2><span class="num">7</span>Priority scheduling</h2>
+
+<p>Each process carries a priority number; the highest priority ready process runs. Convention in most textbooks (and Silberschatz): <strong>a smaller number means higher priority</strong>. If the paper does not say, state your convention in the answer.</p>
+
+<ul class="rule-list">
+<li><b>Problem</b> <strong>Starvation</strong> — a low-priority process may never run.</li>
+<li><b>Fix</b> <strong>Ageing</strong> — increase a waiting process's priority gradually over time.</li>
+<li><b>Problem</b> <strong>Priority inversion</strong> — a high-priority process waits on a lock held by a low-priority one. Fixed by priority inheritance.</li>
+</ul>
+
+<h2><span class="num">8</span>MLQ vs MLFQ</h2>
+
+<table>
+<thead><tr><th></th><th>MLQ</th><th>MLFQ</th></tr></thead>
+<tbody>
+<tr><td>Assignment</td><td>Permanent, at creation</td><td>Dynamic, changes with behaviour</td></tr>
+<tr><td>Movement</td><td>None, ever</td><td>Down on full quantum, up on waiting</td></tr>
+<tr><td>Quantum</td><td>Per queue, fixed</td><td>Short at top, long at bottom</td></tr>
+<tr><td>Weakness</td><td>Inflexible; starvation</td><td>Many tunable parameters</td></tr>
+</tbody>
+</table>
+
+<div class="box note">
+<span class="label">The diagram question</span>
+<p>"Illustrate the different types of schedulers with a neat diagram" wants the <em>three schedulers</em>, not the algorithms: job queue → long-term → ready queue → short-term → CPU, with device queues hanging off the running process and the medium-term scheduler swapping between memory and disk.</p>
+</div>
+
+<h2><span class="num">9</span>Scheduling criteria</h2>
+
+<table>
+<thead><tr><th>Criterion</th><th>Want</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>CPU utilisation</td><td>High</td><td>Fraction of time the CPU is busy</td></tr>
+<tr><td>Throughput</td><td>High</td><td>Processes completed per unit time</td></tr>
+<tr><td>Turnaround time</td><td>Low</td><td>CT − AT, submission to completion</td></tr>
+<tr><td>Waiting time</td><td>Low</td><td>Time spent in the ready queue</td></tr>
+<tr><td>Response time</td><td>Low</td><td>Submission to first response</td></tr>
+</tbody>
+</table>
+
+<div class="box trap">
+<span class="label">Do not mix the directions</span>
+<p>Utilisation and throughput are <em>maximised</em>. Turnaround, waiting and response are <em>minimised</em>. A one-line question asking "which criteria are minimised" is free marks if you have this straight.</p>
+</div>
+
+<h2><span class="num">10</span>Worked answers on file</h2>
+
+<table>
+<thead><tr><th>Paper</th><th>Problem</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Sept 2026 CAE-1</td><td>SJF, 5 processes</td><td>avg WT 4.8, avg TAT 8.0</td></tr>
+<tr><td>Sept 2026 CAE-1</td><td>RR, q = 4, 4 processes</td><td>avg WT 11, avg TAT 17</td></tr>
+<tr><td>Aug 2025 CAE-1</td><td>FCFS vs SJF, 5 processes</td><td>FCFS 2.8 / 5.8 · SJF 2.6 / 5.6</td></tr>
+<tr><td>Nov 2024</td><td>SJF, 4 processes at t = 0</td><td>avg WT 5.75</td></tr>
+</tbody>
+</table>
+
+<p>Full solutions with the tables are in <code>OS-With-Linux/Exam-Prep/Module-2-Process-Management-and-Scheduling.pdf</code>, section "CPU scheduling algorithms".</p>
+
+<h2><span class="num">11</span>The trap list</h2>
+
+<ol>
+<li><strong>Idle gaps.</strong> If the first process arrives at t = 2, the timeline starts at 0 with 2 units of idle. Do not start at 2.</li>
+<li><strong>CT is the last end time.</strong> For a preempted process, that is the end of its final slice, not its first.</li>
+<li><strong>SRTF compares remaining time.</strong> Recomputing it at every arrival is the whole exercise.</li>
+<li><strong>Non-preemptive means non-preemptive.</strong> In FCFS and SJF a shorter job arriving mid-run waits. Only SRTF and RR preempt.</li>
+<li><strong>RR: arrival before re-queue.</strong> New arrival goes ahead of the preempted process in the ready queue.</li>
+<li><strong>Dividing by the wrong n.</strong> Divide by the number of processes in the table.</li>
+<li><strong>Priority direction.</strong> State whether 1 is highest or lowest. Most textbooks: lower number = higher priority.</li>
+<li><strong>Skipping the chart.</strong> The chart is the answer. The average is a consequence.</li>
+</ol>
+
+<div class="footer">
+<p><strong>Primary source.</strong> Silberschatz, Galvin &amp; Gagne, <em>Operating System Concepts</em>, Chapter 5 ("CPU Scheduling"). Section 5.3 covers the algorithms, 5.7 the real-time variants. Your course notes in <code>Module-2/Module-2-notes.pdf</code> follow the same structure.</p>
+<p>Next: <a href="../lessons/0001-fcfs-and-sjf.html">Lesson 1 — FCFS and SJF</a> · <a href="../lessons/0002-srtf-rr-priority.html">Lesson 2 — SRTF, RR, Priority</a></p>
+</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,542 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA105 -- Module 5: File Systems and Disk Management}
+
+\title{\textbf{Module 5: File Systems and Disk Management}\\}
+\author{\large File systems, allocation methods, directory structures, protection,\\disk structure and scheduling, RAID, and Linux users, groups and packages}
+\date{Exam: Friday 20 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 5.1 to 5.3: file systems and storage management (file system basics and structure, file operations, allocation methods contiguous/linked/indexed/FAT, access methods sequential/direct/indexed-sequential), directory structures (single-level, two-level, hierarchical, acyclic) and file protection (permissions, encryption, ACL), disk management (MBR, bad blocks, disk scheduling FCFS/SSTF/SCAN/C-SCAN/LOOK/C-LOOK, RAID), the Linux access matrix and revocation of access rights, and administering Linux users, groups, the root account and package installation.
+
+This module carries CO5 and is assessed by the CAE-2 paper (October) and by long questions in the semester paper. The disk scheduling numericals are the most frequent computed question in the whole paper.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{File systems: basics and structure}
+
+A \textbf{file} is a named collection of related information stored on secondary storage. It has a \textbf{name}, \textbf{identifier} (inode number on Linux), \textbf{type}, \textbf{location}, \textbf{size} and \textbf{protection} attributes.
+
+\subsection{File operations}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Operation & Description\\\midrule
+Create & Make a new file; the system allocates an inode and an empty directory entry\\
+Delete & Remove the directory entry and decrement the link count; the blocks are freed only when the last link goes\\
+Open & Locate the file, check permissions, and return a file descriptor\\
+Close & Flush buffers and release the descriptor\\
+Read / Write & Transfer data between the file and memory\\
+Rename & Change the name or move within the same filesystem\\
+Seek & Reposition the pointer within the file\\
+Truncate & Set the file length to zero\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{File system structure}
+A file system uses three levels of data structures to map a file name to its blocks:
+\begin{enumerate}
+\item The \textbf{file-control block (inode)} holds the file's metadata: size, owner, permissions, timestamps, and the list of block addresses.
+\item The \textbf{data structure} records the mapping from directories to inodes.
+\item The \textbf{file data} itself, stored in blocks.
+\end{enumerate}
+
+Two allocation strategies are used together: \textbf{indexed allocation} (an inode lists all its block addresses) and \textbf{linked allocation} (each block points to the next). Combining them, as in UNIX, gives \emph{hybrid} allocation: a small inode lists direct blocks, a single indirect block lists a second level, and a double-indirect block a third.
+
+\section{File allocation methods}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X X}
+\toprule Method & Description & Trade-off\\\midrule
+Contiguous & Each file occupies consecutive blocks, like an array & Fast access (calculate the position directly) and easy sequential access; external fragmentation and files cannot grow\\\midrule
+Linked & Each block points to the next; a FAT holds all pointers & No external fragmentation and the file can grow; random access is very slow, and a lost pointer breaks the chain\\\midrule
+Indexed & An index block holds the addresses of all the file's data blocks & Supports random and sequential access; wastes space in the index block, and an index block can itself be too small\\\bottomrule
+FAT & A table (File Allocation Table) stores the link for every block & The FAT is itself a file; it is cached for speed, and it is easy to find a free block\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Exam Focus.} Oct 2026 CAE-2 Q2A asks for the linked allocation technique with a neat diagram. Draw: a file of three blocks $B_1 \rightarrow B_2 \rightarrow B_3$, each data block containing both data and a pointer to the next block, with the last pointing to EOF. Contrast with contiguous (an array of consecutive blocks) and indexed (an index block pointing to the data blocks). The key contrast to state: linked allocation supports sequential access only; contiguous supports both and is fastest; indexed supports random access.
+\end{exambox}
+
+\section{File access methods}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X}
+\toprule Method & Description\\\midrule
+Sequential access & Records are processed in order, one after another. The file is treated like a tape. Simple, but slow for a single record.\\
+Direct (random) access & The record number is computed directly from the block number and record size. Fast, but wastes space if records are not full blocks.\\
+Indexed-sequential & An index at the end of the file lists the addresses of each key field, giving both sequential processing and direct access to a record. The classic example is ISAM on IBM mainframes.\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Directory structures}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Structure & Description\\\midrule
+Single level & All files in one directory. Fine for a small system; name clashes occur.\\
+Two level & One directory per user, so files of different users can share names. A master directory maps user to their directory.\\
+Hierarchical (tree) & A tree of directories, as in UNIX and Linux. Each file has a path from the root. The standard today.\\
+General graph & Directories may link to each other, allowing sharing, but cycles make deletion and traversal difficult.\\
+Acyclic graph & Like a general graph but without cycles: a link may point to another directory, never back.\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{File protection}
+
+\subsection{Access control matrix}
+The access control matrix (or access matrix) has rows for \textbf{subjects} (users or processes) and columns for \textbf{objects} (files), and each cell records the access rights that subject has on that object.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Concept & Meaning\\\midrule
+Subject & A user or a process\\
+Object & A file or a device\\
+Rights & Read, write, execute, append, delete, ownership\\
+Capability & A subject's row, listing all the objects it may access\\
+Access list (ACL) & An object's column, listing all the subjects that may access it\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Implementing the access matrix}
+Storing the full matrix is impractical, so it is decomposed:
+\begin{itemize}
+\item \textbf{Global table}: one entry per user listing the objects that user may access.
+\item \textbf{Access lists for objects}: an ACL is attached to each object (this is the \textbf{UNIX approach}).
+\item \textbf{Capability lists for users}: a capability is attached to each user, holding pointers to objects with the rights granted (this is the \textbf{CAPABILITY approach}).
+\item \textbf{Lock-key}: each object has a random lock, each user a matching key; the key is presented to open the lock.
+\end{itemize}
+
+\begin{exambox}
+\textbf{Exam Focus.} Nov 2024 Q17(a) asks "What do you mean by revocation of access rights and access control?" Answer in two parts: \emph{access control} is the mechanism that decides, at the moment of access, whether a subject may perform an operation on an object, based on the access matrix and the object's protection state; \emph{revocation of access rights} is the process of withdrawing a right that has already been granted, because the subject's rights changed or the right was granted temporarily. The classic implementation is the \textbf{lock-key} scheme: the owner holds the lock and the user the key, so revoking access means changing the lock.
+\end{exambox}
+
+\subsection{Revocation of access rights}
+Rights are granted at a point in time but may need to be withdrawn later. The hard part is withdrawing a right that the user is \emph{currently exercising}.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Technique & How revocation is done\\\midrule
+Delete the capability & Simple, but only possible if the capability is not currently in use\\
+Lock-key & The lock is changed; the old key stops working immediately. Efficient and immediate.\\
+Revoke by the operating system & The OS removes the right and forces the process to re-acquire it; requires checking each access, so it has some overhead\\
+Access list & The entry for the user is deleted from the object's ACL\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Encryption}
+For stronger protection, the data itself is encrypted. The system must be unbreakable by an outsider, and the key must be stored safely. Encrypting the whole file is expensive; encrypting only the key data or using block ciphers is cheaper.
+
+\section{Disk structure and access time}
+
+\subsection{Disk structure}
+A disk consists of \textbf{platters} covered with a magnetic coating, rotating on a spindle. Each surface has concentric \textbf{tracks}, each divided into \textbf{sectors} (or blocks) that are the unit of read and write. Tracks at the same radius across different surfaces form a \textbf{cylinder}. The read/write head moves radially to select a track, and the platter rotation brings the sector under the head.
+
+\subsection{Disk performance}
+\[
+\text{Disk access time}=\text{seek time}+\text{rotation latency}+\text{transfer time}
+\]
+\begin{itemize}
+\item \textbf{Seek time}: moving the head to the target track, typically 0 to 10 ms depending on distance.
+\item \textbf{Rotation latency}: waiting for the sector to arrive, averaging half a revolution, about 4 ms at 7200 rpm.
+\item \textbf{Transfer time}: moving the data, proportional to the block size.
+\end{itemize}
+
+\subsection{MBR and bad blocks}
+The \textbf{MBR} (Master Boot Record) is the first sector of a disk, created at formatting. It holds the partition table and the bootstrap loader, and the BIOS reads it to locate and load the OS.
+
+A \textbf{bad block} is a sector that cannot store data reliably. Two approaches:
+\begin{itemize}
+\item \textbf{Sector sparing}: the controller reserves a spare sector elsewhere and substitutes it transparently when a bad sector is found.
+\item \textbf{Skipping}: the controller marks the bad sector and the OS skips it during allocation.
+\end{itemize}
+For \textbf{SCSI} disks, the controller maintains a list of bad blocks and does the substitution itself. \textbf{Formatting} writes the initial filesystem structures and marks bad blocks.
+
+\section{Disk scheduling algorithms}
+
+Let the request queue be a list of cylinders to be served, and let the head start at a given position.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X}
+\toprule Algorithm & Rule\\\midrule
+FCFS & Serve the requests in the order they arrived. Simple, but poor average access time.\\
+SSTF & Serve the request nearest to the current head position. Much better average access time, but can starve a far request.\\
+SCAN & Sweep across the disk in one direction, serving every request on the way, then reverse at the end (the \emph{elevator} algorithm).\\
+C-SCAN & Move in one direction only; on reaching the end, jump to the other end without servicing, and continue. More uniform waiting.\\
+LOOK & Like SCAN but does not travel to the end of the disk; it reverses at the last pending request in that direction.\\
+C-LOOK & Like C-SCAN but jumps to the last request instead of the physical end of the disk.\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{dangerbox}
+\textbf{The distinction that costs marks.} SCAN and C-SCAN go to the \emph{physical end} of the disk (cylinder 0 or $n-1$). LOOK and C-LOOK stop at the \emph{last request} in that direction. If you draw SCAN going all the way to the edge when there is no request out there, the total head movement is wrong.
+\end{dangerbox}
+
+\begin{pyqbox}
+\textbf{Oct 2026 CAE-2 Q2B.} A disk with 200 tracks has the request sequence $176,79,34,60,92,11,41,114$. The read/write head is currently at cylinder 50. Find the number of cylinders covered using FCFS and SSTF, and show the head movements with neat diagrams.
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{FCFS.} Serve in arrival order.
+
+\begin{center}\small
+\begin{tabular}{l|r}
+\toprule Cylinder & Movement\\
+\midrule
+176 & 126\\
+79 & 97\\
+34 & 45\\
+60 & 26\\
+92 & 32\\
+11 & 81\\
+41 & 30\\
+114 & 73\\
+\bottomrule
+\end{tabular}
+
+Total head movement $=126+97+45+26+32+81+30+73=\mathbf{510}$ cylinders.
+\end{center}
+
+
+\textbf{SSTF.} Always move to the nearest pending request.
+
+\begin{center}\small
+\begin{tabular}{l|r}
+\toprule Cylinder & Movement\\
+\midrule
+41 & 9\\
+34 & 7\\
+11 & 23\\
+60 & 49\\
+79 & 19\\
+92 & 13\\
+114 & 22\\
+176 & 62\\
+\bottomrule
+\end{tabular}
+
+Total head movement $=9+7+23+49+19+13+22+62=\mathbf{204}$ cylinders.
+\end{center}
+
+
+SSTF serves the same eight requests but in the order $41,34,11,60,79,92,114,176$, giving a total of 204 cylinders compared with FCFS's 510.
+\end{solbox}
+
+\begin{pyqbox}
+\textbf{Oct 2025 Q5(a).} An imaginary disk has 51 cylinders. A request comes in to read a block on cylinder 11, and while that seek is in progress new requests arrive for cylinders $1,36,16,34,9,12$ in that order. Starting from the current head position, and assuming the head moves in the outward direction, what is the total distance the disk arm moves to satisfy all the pending requests under FCFS, SSTF, SCAN and LOOK?
+\end{pyqbox}
+
+\begin{solbox}
+Cylinders are numbered $0$ to $50$. The head is at cylinder 11 and moves \emph{outward}, that is toward higher cylinder numbers.
+
+\textbf{FCFS:} serve in arrival order $1,36,16,34,9,12$.
+
+\begin{center}\small
+\begin{tabular}{c|rrrrrr}
+\toprule Cylinder & 1&36&16&34&9&12\\\midrule
+Movement & 10&35&20&18&25&3\\\bottomrule
+\end{tabular}
+\end{center}
+Total $=10+35+20+18+25+3=\mathbf{111}$ cylinders.
+
+\textbf{SSTF:}
+
+\begin{center}\small
+\begin{tabular}{c|rrrrrr}
+\toprule Cylinder & 12&9&16&1&34&36\\\midrule
+Movement & 1&3&7&15&33&2\\\bottomrule
+\end{tabular}
+\end{center}
+Total $=1+3+7+15+33+2=\mathbf{61}$ cylinders.
+
+\textbf{SCAN} (head sweeps to cylinder 50, the physical end, then reverses):
+
+\begin{center}\small
+\begin{tabular}{l|r}
+\toprule Cylinder & Movement\\
+\midrule
+12 & 1\\
+16 & 4\\
+34 & 18\\
+36 & 2\\
+50 & 14\\
+9 & 41\\
+1 & 8\\
+\bottomrule
+\end{tabular}
+
+Total $=1+4+18+2+14+41+8=\mathbf{88}$ cylinders.
+\end{center}
+Total $=1+4+18+2+14+41+8=\mathbf{88}$ cylinders.
+
+\textbf{LOOK} (head stops at the last request in that direction, cylinder 36, and reverses):
+
+\begin{center}\small
+\begin{tabular}{c|rrrrrr}
+\toprule Cylinder & 12&16&34&36&9&1\\\midrule
+Movement & 1&4&18&2&27&8\\\bottomrule
+\end{tabular}
+\end{center}
+Total $=1+4+18+2+27+8=\mathbf{60}$ cylinders.
+
+Note that SCAN and LOOK have the same service order here; they differ only in whether the head travels on to cylinder 50. The difference is 14 cylinders.
+\end{solbox}
+
+\begin{pyqbox}
+\textbf{Sept 2024 CAE-1 Q2.} A disk has 180 tracks (0--179) and the request queue is $76,90,41,135,50,170,65,20$. The head is at 45 and moves to the right. Find the total head movement using SCAN and C-LOOK.
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{SCAN.} Requests at or above 45 in ascending order: $50,65,76,90,135,170$. The head continues to the end of the disk, cylinder 179, then reverses to serve $41$ and $20$.
+
+\begin{center}\small
+\begin{tabular}{l|r}
+\toprule Cylinder & Movement\\
+\midrule
+50 & 5\\
+65 & 15\\
+76 & 11\\
+90 & 14\\
+135 & 45\\
+170 & 35\\
+179 & 9\\
+41 & 138\\
+20 & 21\\
+\bottomrule
+\end{tabular}
+
+Total $=5+15+11+14+45+35+9+138+21=\mathbf{293}$ cylinders.
+\end{center}
+Total $=5+15+11+14+45+35+9+138+21=\mathbf{293}$ cylinders.
+
+\textbf{C-LOOK.} The same requests are served in the same order, but instead of travelling on to cylinder 179 the head jumps straight from 170 to the last request below the head, cylinder 41.
+
+\begin{center}\small
+\begin{tabular}{l|r}
+\toprule Cylinder & Movement\\
+\midrule
+50 & 5\\
+65 & 15\\
+76 & 11\\
+90 & 14\\
+135 & 45\\
+170 & 35\\
+41 & 129\\
+20 & 21\\
+\bottomrule
+\end{tabular}
+
+Total $=5+15+11+14+45+35+129+21=\mathbf{275}$ cylinders.
+\end{center}
+Total $=5+15+11+14+45+35+129+21=\mathbf{275}$ cylinders.
+\end{solbox}
+
+\section{RAID}
+
+RAID (Redundant Arrays of Inexpensive Disks) combines multiple disks to improve performance, reliability, or both.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} X X}
+\toprule Level & Technique & Trade-off\\\midrule
+RAID 0 & Striping, no redundancy & Highest throughput, but a single disk failure loses all data\\
+RAID 1 & Mirroring & Full redundancy, but only half the usable capacity\\
+RAID 4 & Block-level parity with a dedicated parity disk & Reads are fast, small writes are slow (read-modify-write)\\
+RAID 5 & Block-level parity, parity distributed & No write penalty, tolerates one disk failure\\
+RAID 6 & Like RAID 5 with two parity blocks & Tolerates two disk failures, more overhead\\
+RAID 10 & Stripes of mirrors & High performance and high reliability, at half the raw capacity\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rememberbox}
+RAID 0 is striping, RAID 1 is mirroring, RAID 5 is distributed block parity, and RAID 10 is stripes of mirrors. RAID 5 tolerates one failure; RAID 6 tolerates two.
+\end{rememberbox}
+
+\section{Linux users, groups and the root account}
+
+\subsection{Administering user accounts}
+The \texttt{/etc/passwd} file holds one line per user: login name, encrypted password placeholder, UID, GID, home directory and login shell. The encrypted passwords live in \texttt{/etc/shadow}, which is readable only by root.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.34\textwidth} X}
+\toprule Command & Purpose\\\midrule
+\texttt{useradd -m name} & Create a user with a home directory\\
+\texttt{userdel -r name} & Delete a user and their home directory\\
+\texttt{passwd name} & Set or change a password\\
+\texttt{usermod -aG grp name} & Add a user to an existing group\\
+\texttt{whoami}, \texttt{id} & Show the current user and their groups\\
+\end{tabularx}
+\end{center}
+
+\subsection{Group accounts}
+A \textbf{group} is a set of users who share permissions on files. Groups are listed in \texttt{/etc/group}.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.34\textwidth} X}
+\toprule Command & Purpose\\\midrule
+\texttt{groupadd devs} & Create a group\\
+\texttt{groupdel devs} & Delete a group\\
+\texttt{groupmod -g devs eli} & Rename a group or change its GID\\
+\texttt{newgrp devs} & Switch the current group in the shell\\
+\texttt{groups eli} & List the groups a user belongs to\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Understanding the root account}
+\textbf{root} is the superuser with UID 0 and unrestricted access to the whole system. It can read and write every file, change any permission, and administer users, groups, packages and hardware.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.28\textwidth} X}
+\toprule Fact & Detail\\\midrule
+UID & 0; every process owned by root runs with full privilege\\
+Home directory & \texttt{/root}\\
+Shell & Usually \texttt{/bin/bash} or \texttt{/bin/sh}\\
+\textbf{sudo} & Runs one command as root, with authentication, so the password is not shared\\
+\textbf{su -} & Switch to a root login shell with root's environment\\
+Safety & Never edit system files as root casually; a mistake can make the system unbootable\\
+Audit & The root shell history is often readable by all, so it can be audited\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{dangerbox}
+Never run ordinary work as root. A mistaken \texttt{rm -rf} as root can destroy the system, and files created as root are awkward to edit later. Use \texttt{sudo} for the specific command that needs privilege.
+\end{dangerbox}
+
+\subsection{Linux permissions}
+Every file has an owner, a group, and permissions for the owner, the group, and others. Permissions are \texttt{r} (read), \texttt{w} (write), and \texttt{x} (execute), shown as \texttt{-rwxr-xr-x}.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.34\textwidth} X}
+\toprule Command & Purpose\\\midrule
+\texttt{ls -l} & Show permissions, owner, group and size\\
+\texttt{chmod 755 file} & Set permissions numerically (owner rwx, group r-x, others r-x)\\
+\texttt{chmod u+x,go-w file} & Set permissions symbolically\\
+\texttt{chown user file} & Change the owner\\
+\texttt{chgrp group file} & Change the group\\
+\texttt{umask 022} & Set the default mask for new files and directories\\\bottomrule
+\end{tabularx}
+\end{center}
+
+The numeric form is read as three digits: owner, group, others, each being $4$(read) $+\,8$(write) $+\,1$(execute). So $755$ means owner $rwx$, group $r-x$, others $r-x$.
+
+\subsection{Package management}
+Debian and Ubuntu use \texttt{apt}; Red Hat, Fedora and CentOS use \texttt{dnf}.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} X X}
+\toprule Task & Debian/Ubuntu (\texttt{apt}) & Red Hat/Fedora (\texttt{dnf})\\\midrule
+Install & \texttt{sudo apt install pkg} & \texttt{sudo dnf install pkg}\\
+Remove & \texttt{sudo apt remove pkg} & \texttt{sudo dnf remove pkg}\\
+Update the package list & \texttt{sudo apt update} & automatic\\
+Upgrade installed packages & \texttt{sudo apt upgrade} & \texttt{sudo dnf upgrade}\\
+Search & \texttt{apt search pkg} & \texttt{dnf search pkg}\\
+Show details & \texttt{apt show pkg} & \texttt{dnf info pkg}\\
+List installed & \texttt{dpkg -l} & \texttt{rpm -qa}\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Exam Focus.} Nov 2024 Section A Q10 asks how individual, multiple and group packages can be installed in Linux. Answer: \emph{individual} by naming the package (\texttt{apt install vim}); \emph{multiple} by listing several names in one command (\texttt{apt install vim gcc make}); \emph{group} by installing a \textbf{metapackage} that depends on a collection of packages (for example \texttt{apt install build-essential}, or a task group in Fedora such as \texttt{dnf group install "Development Tools"}).
+\end{exambox}
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Disk scheduling numerical (9 marks).} Write the head position and the request queue. For each algorithm, write the table of cylinders served in order with the movement to each, then total the column. Draw the head-movement diagram. State the direction and, for SCAN/LOOK, whether the head travels to the physical end of the disk.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Allocation or protection comparison (3 to 9 marks).} Use a table with the method or technique as rows and description, advantages and disadvantages as columns. Add a diagram when the question asks for one.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Linux administration (3 to 9 marks).} Give the command with its exact syntax, state what it does, and give one worked example. Mention the file it modifies where relevant (\texttt{/etc/passwd}, \texttt{/etc/group}, \texttt{/etc/shadow}).
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item What is a file system and what are the three levels of structure it uses?
+\item List the file operations and describe what \texttt{create} and \texttt{delete} do.
+\item Compare contiguous, linked and indexed allocation.
+\item Differentiate between sequential, direct and indexed-sequential access.
+\item Compare single-level, two-level and hierarchical directory structures.
+\item What is the access control matrix? What are capability lists and access lists?
+\item What is revocation of access rights? Name two techniques and explain one.
+\item State the disk access time formula and its three components.
+\item What is the MBR, and how are bad blocks handled?
+\item Describe FCFS, SSTF, SCAN, C-SCAN, LOOK and C-LOOK.
+\item What is RAID, and how do levels 0, 1, 5 and 10 differ?
+\item What is the root account, and why should you use \texttt{sudo} instead of logging in as root?
+\item Explain Linux file permissions and how \texttt{chmod 755} is read.
+\item How do you install a single package, several packages and a package group on Debian and on Fedora?
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item A file system is the OS's method of organising and storing data on secondary storage, mapping file names to disk blocks. It uses the file-control block (inode) for metadata, the data structure for the directory-to-inode mapping, and the file data blocks themselves.
+\item Create, delete, open, close, read, write, rename, seek and truncate. Create allocates an inode and a directory entry; delete removes the directory entry and frees the blocks only when the last link is removed.
+\item Contiguous stores a file in consecutive blocks: fastest and supports random access, but suffers external fragmentation and cannot grow. Linked chains blocks with pointers: no external fragmentation and it grows easily, but random access is very slow. Indexed keeps an index block of addresses: supports random access, but wastes index space.
+\item Sequential reads records in order, like a tape. Direct computes the record's address from its number, so it is fast but wastes space. Indexed-sequential combines an index of key fields with sequential processing.
+\item Single level puts every file in one directory, so names must be unique. Two level gives each user a directory, allowing the same name under different users. Hierarchical is a tree of directories with paths from the root, and is the standard today.
+\item A matrix with subjects as rows and objects as columns, whose cells hold the access rights. A capability list is attached to a user and lists the objects it may access; an access list is attached to an object and lists the subjects that may access it.
+\item The process of withdrawing a right that has already been granted. In lock-key, the owner holds the lock and the user the key, so changing the lock revokes access immediately; in the OS-revocation method, the OS removes the right and forces the process to re-acquire it at the next access.
+\item Disk access time $=$ seek time $+$ rotation latency $+$ transfer time. Seek moves the head to the track; rotation waits for the sector; transfer moves the data.
+\item The Master Boot Record is the first sector of a disk, holding the partition table and the bootstrap loader that the BIOS reads to start the OS. Bad blocks are handled by sector sparing (substituting a spare sector) or by skipping (marking the sector and having the OS avoid it).
+\item FCFS serves in arrival order. SSTF serves the nearest request. SCAN sweeps to the end of the disk and reverses. C-SCAN moves one way only and returns without servicing. LOOK reverses at the last request instead of the end. C-LOOK is C-SCAN without the trip to the end.
+\item RAID combines disks for performance or reliability. Level 0 stripes with no redundancy (fastest, no fault tolerance). Level 1 mirrors (full redundancy, half capacity). Level 5 distributes block parity (one failure tolerated). Level 10 is stripes of mirrors (fast and reliable, half capacity).
+\item Root is the superuser with UID 0, unrestricted access, home \texttt{/root} and full administrative power. Logging in as root for ordinary work risks destroying the system with a mistake and leaves root-owned files everywhere, so \texttt{sudo} runs only the one command that needs privilege, after authentication.
+\item Each file has an owner, a group, and permissions for owner, group and others, written as \texttt{-rwxr-xr-x}. In \texttt{755} the three digits are owner, group, others, each the sum of 4 (read), 8 (write) and 1 (execute), so the owner has rwx, the group r-x and others r-x.
+\item On Debian/Ubuntu, one package with \texttt{sudo apt install pkg}, several by listing them together, and a group by installing a metapackage such as \texttt{build-essential}. On Fedora, the equivalents are \texttt{sudo dnf install pkg}, several names in one command, and \texttt{sudo dnf group install "Development Tools"}.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{ALLOCATION}\\
+Contiguous: consecutive blocks\\
+Linked: pointers, sequential only\\
+Indexed: index block, random OK\\
+FAT: table of pointers\\[4pt]
+\textbf{ACCESS}\\
+Sequential: in order\\
+Direct: computed address\\
+Indexed-sequential: index + order\\[4pt]
+\textbf{DIRECTORIES}\\
+Single, two level, hierarchical\\
+General graph allows cycles\\
+Acyclic graph has no cycles\\[4pt]
+\textbf{PROTECTION}\\
+Access matrix: subjects $\times$ objects\\
+Capability = per user\\
+Access list = per object\\
+Revocation: lock-key, OS method\\[4pt]
+\textbf{DISK TIME}\\
+Seek $+$ rotation $+$ transfer\\
+MBR: partition table + loader\\
+Bad blocks: sparing or skipping\\[4pt]
+\textbf{RAID}\\
+0 = stripe, no redundancy\\
+1 = mirror\\
+5 = distributed parity (1 failure)\\
+10 = stripes of mirrors\\[4pt]
+\textbf{LINUX}\\
+\texttt{useradd -m}, \texttt{userdel -r}\\
+\texttt{passwd}, \texttt{usermod -aG}\\
+\texttt{chmod 755} = owner rwx, g/o r-x\\
+\texttt{apt} (Debian), \texttt{dnf} (Fedora)\\[4pt]
+\textbf{DISK SCHEDULING}
+FCFS, SSTF, SCAN, C-SCAN\\
+LOOK, C-LOOK\\
+SCAN goes to the edge; LOOK stops\\
+at the last request
+\end{multicols}
+
+\vfill
+\begin{center}\textit{Disk scheduling: write the service order and the movement for each step. The order is the answer; the total follows from it.}\end{center}
+
+\end{document}

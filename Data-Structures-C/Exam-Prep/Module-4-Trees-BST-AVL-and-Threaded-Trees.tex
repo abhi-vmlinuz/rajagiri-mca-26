@@ -1,0 +1,478 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA102 -- Module 4: Binary Trees, BST, Threaded Trees and AVL}
+
+\title{\textbf{Module 4: Binary Trees, BST, Threaded Trees and AVL}\\}
+\author{\large Binary tree properties, the four traversals, insert search and delete in a BST,\\[2pt]
+threads that replace recursion, and rotations that keep the height logarithmic}
+\date{Exam: Monday 23 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 4.1 to 4.4: basic terminology and binary trees; the binary search tree with insertion, deletion, searching and traversal --- inorder, preorder and postorder; threaded binary trees and their operations; and balanced trees, in particular the AVL tree with its properties, insertion, deletion and rotations.
+
+\textbf{Four of the five papers draw from this module}, and the Oct 2026 CAE-II was entirely Module 4 and 5. The three questions to be able to answer cold are: build a BST from a sequence and give its traversals, traverse without recursion, and build an AVL tree from a list with rotations shown.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{Binary trees}
+
+A \textbf{binary tree} is a tree in which every node has at most two children, called left and right. The distinction matters: a node with only a right child is \emph{not} the same as one with only a left child.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X}
+\toprule Kind & Definition\\
+\midrule
+Full (strict) & Every node has 0 or 2 children --- never exactly 1\\
+Complete & Every level full except the last, which fills left to right\\
+Perfect & Full and complete, with all leaves at the same depth\\
+Skewed & Every node has one child; degenerates to a linked list\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The three numbers to memorise}, for a binary tree of height $h$ (root at height 0):
+\begin{itemize}
+\item maximum nodes at level $i$: $2^i$;
+\item maximum nodes in the whole tree: $2^{h+1} - 1$;
+\item minimum height for $n$ nodes: $\lceil \log_2(n+1) \rceil - 1$.
+\end{itemize}
+
+In a full binary tree, leaves $=$ internal nodes $+\,1$, and the number of edges is one less than the number of nodes.
+
+\subsection{Representations}
+
+\textbf{Array representation.} Store the tree level by level; the root is index 0, and the children of index $i$ are at $2i+1$ and $2i+2$. Parents are at $\lfloor (i-1)/2 \rfloor$. Space is $2^{h+1}-1$ slots, so a skewed tree of $n$ nodes wastes almost the entire array.
+
+\textbf{Linked representation.} The normal choice:
+
+\begin{ccode}
+struct node {
+    int data;
+    struct node *left;
+    struct node *right;
+};
+\end{ccode}
+
+Each node costs two pointers, which is what makes dynamic growth and $O(1)$ splicing possible.
+
+\section{Traversals}
+
+\begin{pyqbox}
+\textbf{Oct 2024 Q8.} Explain preorder traversal in a binary search tree. \mkmarks{3}
+
+\textbf{Oct 2024 Q16(b).} Implement a program to print the leaves of a binary search tree. \mkmarks{9}
+
+\textbf{Oct 2026 CAE-II Q1A.} Implement inorder traversal without using recursion. \mkmarks{10}
+\end{pyqbox}
+
+Four orders, and the name tells you where the \emph{root} is visited relative to its subtrees:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} X p{0.26\textwidth}}
+\toprule Order & Recursion & Use\\
+\midrule
+Inorder & left, root, right & Prints a BST in ascending order\\
+Preorder & root, left, right & Copy a tree; prefix expression\\
+Postorder & left, right, root & Delete a tree; postfix expression\\
+Level order & by level, left to right & Breadth-first; needs a queue\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{ccode}
+void inorder(struct node *root)
+{
+    if (root == NULL) return;
+    inorder(root->left);
+    printf("%d ", root->data);
+    inorder(root->right);
+}
+\end{ccode}
+
+Preorder and postorder differ only in where the \sq{printf} goes: move it above the recursive calls for preorder, below both for postorder. That observation is worth a mark, because it shows you understand the pattern rather than memorising three programs.
+
+\subsection{Worked example}
+
+Insert $50, 30, 70, 20, 40, 60, 80$ into a BST in that order, then give all three traversals.
+
+\begin{ccode}
+            50
+          /    \
+        30      70
+       /  \    /  \
+     20   40  60   80
+\end{ccode}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X}
+\toprule Traversal & Result\\
+\midrule
+Inorder & 20, 30, 40, 50, 60, 70, 80 --- sorted, which is the BST test\\
+Preorder & 50, 30, 20, 40, 70, 60, 80\\
+Postorder & 20, 40, 30, 60, 80, 70, 50\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The checking trick:} root first $\Rightarrow$ preorder; root last $\Rightarrow$ postorder; sorted $\Rightarrow$ inorder. If your inorder is not sorted, the tree you built is wrong.
+
+\subsection{Inorder traversal without recursion}
+
+Recursion uses the call stack; the iterative version makes that stack explicit.
+
+\begin{ccode}
+void inorderIterative(struct node *root)
+{
+    struct node *stack[100];
+    int top = -1;
+    struct node *cur = root;
+
+    while (cur != NULL || top >= 0) {
+        while (cur != NULL) {          /* go as far left as possible */
+            stack[++top] = cur;
+            cur = cur->left;
+        }
+        cur = stack[top--];            /* visit the leftmost unvisited */
+        printf("%d ", cur->data);
+        cur = cur->right;              /* then its right subtree */
+    }
+}
+\end{ccode}
+
+The invariant to state in the exam: \emph{the stack holds the ancestors whose left subtree has been entered but whose own value is not yet printed}. Every node is pushed once and popped once, so the cost is $O(n)$ time and $O(h)$ extra space, where $h$ is the height.
+
+\subsection{Printing the leaves}
+
+A leaf is a node with no children. The traversal is preorder with a condition instead of a print:
+
+\begin{ccode}
+void printLeaves(struct node *root)
+{
+    if (root == NULL) return;
+    if (root->left == NULL && root->right == NULL) {
+        printf("%d ", root->data);     /* a leaf: stop descending */
+        return;
+    }
+    printLeaves(root->left);
+    printLeaves(root->right);
+}
+\end{ccode}
+
+One variant is asked in the same question: print \emph{all} nodes with exactly one child, which changes the condition to \sq{(root->left == NULL) != (root->right == NULL)}.
+
+\section{The binary search tree}
+
+A \textbf{BST} is a binary tree with the ordering property: for every node, every key in the left subtree is smaller, and every key in the right subtree is larger. That single invariant is what makes search logarithmic.
+
+\begin{pyqbox}
+\textbf{Oct 2024 CAE-II Q2A.} Implement binary search tree insertion and traversal techniques. \mkmarks{10}
+
+\textbf{Oct 2024 Q16(a).} Make a binary search tree for the characters in the string input by the user. \mkmarks{9}
+
+\textbf{Oct 2024 Q10.} Differentiate a binary tree from a binary search tree. \mkmarks{3}
+\end{pyqbox}
+
+\begin{ccode}
+struct node *insert(struct node *root, int key)
+{
+    if (root == NULL) {                       /* found the place */
+        struct node *n = (struct node *) malloc(sizeof(struct node));
+        n->data = key; n->left = n->right = NULL;
+        return n;
+    }
+    if (key < root->data)      root->left  = insert(root->left, key);
+    else if (key > root->data) root->right = insert(root->right, key);
+    /* equal: ignore the duplicate */
+    return root;
+}
+
+struct node *search(struct node *root, int key)
+{
+    while (root != NULL && root->data != key)
+        root = (key < root->data) ? root->left : root->right;
+    return root;                              /* NULL means absent */
+}
+\end{ccode}
+
+\textbf{Cost.} Search, insert and delete are all $O(h)$, the height. For a balanced tree $h \approx \log_2 n$; for a skewed tree --- keys inserted in sorted order --- $h = n$ and the BST degenerates into a linked list. That failure is exactly what AVL trees exist to prevent, and saying it links this section to the next one.
+
+\subsection{Deletion: the three cases}
+
+Deletion is the only operation with subtleties, and the exam wants the cases named.
+
+\begin{enumerate}
+\item \textbf{Leaf} --- remove it; set the parent's pointer to \sq{NULL}.
+\item \textbf{One child} --- replace the node by its only child; the subtree moves up.
+\item \textbf{Two children} --- do not delete the node. Find its \textbf{inorder successor} (leftmost node of the right subtree), copy that key into the node, then delete the successor, which has no left child and so falls into case 1 or 2.
+\end{enumerate}
+
+Deleting 30 from the tree above (children 20 and 40): the inorder successor of 30 is 40? No --- the leftmost of the right subtree of 30 is 40, so 40 replaces 30. But 40 is itself a leaf here, so the result is a clean splice. In a larger tree the successor might have a right child, which is why case 2 recurses once.
+
+\section{Threaded binary trees}
+
+\begin{pyqbox}
+\textbf{Oct 2024 CAE-II Q2B(b).} Discuss threaded binary trees. \mkmarks{5}
+
+\textbf{Oct 2026 CAE-II Q1B.} Analyse the advantage of threaded binary trees and its types. \mkmarks{10}
+\end{pyqbox}
+
+In a linked binary tree with $n$ nodes there are $2n$ pointers, of which only $n-1$ are used --- the rest are \sq{NULL}. A \textbf{threaded} tree reuses those wasted pointers as \emph{threads} that point to the inorder predecessor or successor, so traversal needs no stack and no recursion.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Term & Meaning\\
+\midrule
+Right thread & A \sq{NULL} right pointer replaced by a pointer to the inorder successor\\
+Left thread & A \sq{NULL} left pointer replaced by a pointer to the inorder predecessor\\
+Single threaded & Only one direction is threaded (usually right)\\
+Double threaded & Both directions are threaded\\
+One-way vs two-way & Same distinction, also called one-way and two-way threading\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+A flag per pointer, or a separate \sq{bool} per node, distinguishes a real child from a thread:
+
+\begin{ccode}
+struct tnode {
+    int data;
+    struct tnode *left, *right;
+    int lthread, rthread;    /* 1 means the pointer is a thread */
+};
+\end{ccode}
+
+\textbf{Inorder traversal using right threads}, no stack at all:
+
+\begin{ccode}
+void inorderThreaded(struct tnode *root)
+{
+    struct tnode *cur = root;
+    while (cur != NULL) {
+        while (cur->lthread == 0) cur = cur->left;   /* leftmost */
+        printf("%d ", cur->data);
+        while (cur->rthread == 1) {                  /* follow threads */
+            cur = cur->right;
+            printf("%d ", cur->data);
+        }
+        cur = cur->right;                            /* down one level */
+    }
+}
+\end{ccode}
+
+\textbf{Advantages:} traversal is $O(n)$ with $O(1)$ extra space, no recursion and therefore no stack overflow; the predecessor and successor of a node are available in $O(1)$; insertion and deletion need only maintain the threads.
+
+\textbf{Disadvantages:} two extra flag bits per node; insertion and deletion become fiddly, because threads must be rewired; the code is harder to debug; the threads waste space if you never traverse.
+
+\textbf{When it is used:} databases and file systems that iterate a tree constantly and cannot afford recursion depth, and any memory-constrained environment where an explicit stack is too costly.
+
+\section{AVL trees}
+
+\begin{pyqbox}
+\textbf{Oct 2024 CAE-II Q2B(a).} Discuss AVL tree operations. \mkmarks{5}
+
+\textbf{Oct 2024 Q12.} Create a balanced AVL tree for the input $\{10, 20, 30, 5, 25, 40, 50, 60\}$. \mkmarks{3}
+
+\textbf{Oct 2024 Q5.} Explain balanced trees. \mkmarks{3}
+
+\textbf{Oct 2026 CAE-II Q2B.} Discuss the advantage of AVL trees over a binary search tree and how an AVL tree achieves balancing of nodes. \mkmarks{10}
+\end{pyqbox}
+
+An \textbf{AVL tree} is a BST in which, for every node, the heights of the left and right subtrees differ by at most one. The difference is the \textbf{balance factor}:
+
+\[
+\mathrm{BF}(n) = \mathrm{height}(n.\text{left}) - \mathrm{height}(n.\text{right}), \qquad \mathrm{BF} \in \{-1, 0, +1\}.
+\]
+
+A node with $|\mathrm{BF}| \ge 2$ is unbalanced and the tree is repaired with a rotation. This keeps the height at $O(\log n)$ --- in fact at most $1.44 \log_2(n+2)$ --- so search stays logarithmic even for adversarial insertion orders.
+
+\textbf{The problem it solves, in one line:} a plain BST built from sorted input degenerates to a linked list with $O(n)$ search; an AVL tree cannot, because it rebalances after every insertion.
+
+\subsection{The four rotation cases}
+
+A rotation is a local rearrangement of three nodes that preserves the inorder sequence. Only two primitive operations exist; the four cases are compositions.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.14\textwidth} p{0.24\textwidth} X}
+\toprule Case & Shape at the unbalanced node & Fix\\
+\midrule
+LL & Left child, left grandchild & Single right rotation\\
+RR & Right child, right grandchild & Single left rotation\\
+LR & Left child, right grandchild & Left rotation on the child, then right on the node\\
+RL & Right child, left grandchild & Right rotation on the child, then left on the node\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{ccode}
+struct node *rotateRight(struct node *y)     /* LL case */
+{
+    struct node *x = y->left;
+    y->left = x->right;      /* the middle subtree changes parent */
+    x->right = y;
+    updateHeight(y); updateHeight(x);        /* y first: it is now lower */
+    return x;                                /* the new subtree root */
+}
+
+struct node *rotateLeft(struct node *x)      /* RR case */
+{
+    struct node *y = x->right;
+    x->right = y->left;
+    y->left = x;
+    updateHeight(x); updateHeight(y);
+    return y;
+}
+\end{ccode}
+
+The heights must be updated bottom-up --- the old root first --- or the next balance test uses stale values. That ordering is a favourite viva question.
+
+\subsection{Worked insertion: $\{10, 20, 30, 5, 25, 40, 50, 60\}$}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.08\textwidth} X p{0.34\textwidth}}
+\toprule Key & Effect & Balance check\\
+\midrule
+10 & root & ---\\
+20 & right child of 10 & BF(10) $=-1$, fine\\
+30 & right-right at 10 & \textbf{RR} $\to$ left rotation: 20 becomes root, 10 left, 30 right\\
+5 & left child of 10 & all BFs within $\pm 1$\\
+25 & left child of 30 & fine\\
+40 & right child of 30 & fine\\
+50 & right child of 40 & fine\\
+60 & right-right at 40 & \textbf{RR} $\to$ left rotation at 40: 50 takes its place, 40 becomes 50's left child\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Final tree:}
+
+\begin{ccode}
+            20
+          /    \
+        10      30
+       /       /  \
+      5      25    50
+                  /  \
+                40    60
+\end{ccode}
+
+\textbf{Verify it three ways:} every balance factor is within $\pm 1$; the inorder is $5,10,20,25,30,40,50,60$, ascending, so it is still a BST; the preorder is $20,10,5,30,25,50,40,60$. Writing the inorder check in the exam proves the rotations preserved the ordering.
+
+\subsection{Deletion}
+
+Delete as in an ordinary BST (the three cases), then walk back up from the parent and rebalance every node that has become unbalanced. \textbf{Insertion needs at most one rotation} to restore the whole tree; \textbf{deletion may need a rotation at every level} of the path. That asymmetry is worth a sentence.
+
+\subsection{AVL versus plain BST}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X X}
+\toprule Basis & Plain BST & AVL tree\\
+\midrule
+Height & $O(n)$ worst, $O(\log n)$ if lucky & $O(\log n)$ always, at most $1.44\log_2(n+2)$\\
+Search & $O(h)$ --- $O(n)$ for sorted input & $O(\log n)$ guaranteed\\
+Insert & $O(h)$, no rebalancing & $O(\log n)$ including rotations\\
+Delete & $O(h)$ & $O(\log n)$, possibly many rotations\\
+Extra storage & None & One height or balance factor per node\\
+When to use & Data arrives randomly, or the tree is built once & Lookups must be predictable; adversarial input\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The trade is explicit:} the AVL tree pays one integer per node and some rotation work on every mutation, and buys a hard logarithmic bound on every operation. When the input order can be sorted (a file sorted by id, an auto-increment key) a plain BST is a linked list with extra steps --- and that is the answer to ``why AVL''.
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Build a BST and traverse (10 marks).} Insert in the given order, draw the tree, then give all three sequences. State that inorder is sorted as a check. Four marks are the tree, six the traversals.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{AVL insertion (10--3 marks).} A table of key, effect, rotation case; then the final tree drawn cleanly; then the balance-factor check. Name the case (LL, RR, LR, RL) at every rotation --- the examiner is marking the case identification, not the picture.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Traversal without recursion (10 marks).} The explicit stack, the invariant (ancestors whose left subtree is entered but not printed), the loop, and the complexity $O(n)$ time, $O(h)$ space.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Threaded trees (5--10 marks).} The wasted-pointer motivation, threads replacing \sq{NULL}, single versus double, the flags, and one advantage with its cost. Do not attempt the full insertion code unless asked.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item Differentiate a binary tree from a binary search tree.
+\item Give the maximum number of nodes at level $i$ and in a tree of height $h$.
+\item Differentiate full, complete and perfect binary trees.
+\item Which traversal prints a BST in sorted order, and why?
+\item Give the three traversals of the tree built from $50,30,70,20,40,60,80$.
+\item Why does iterative inorder need a stack, and what does it hold?
+\item Name the three cases of BST deletion.
+\item What is the inorder successor of a node with a right subtree?
+\item Why does a BST degenerate, and what fixes it?
+\item Define the balance factor and the AVL condition.
+\item Name the four rotation cases and the fix for each.
+\item Why must heights be updated bottom-up in a rotation?
+\item Why might deletion need more rotations than insertion?
+\item How many pointers are wasted in a linked binary tree of $n$ nodes?
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item A binary tree has at most two children; a BST additionally orders keys left $<$ root $<$ right.
+\item $2^i$ at level $i$; $2^{h+1}-1$ in the tree.
+\item Full: 0 or 2 children. Complete: all levels full but the last, filled left to right. Perfect: full and complete with all leaves at the same depth.
+\item Inorder: left, root, right visits smaller keys first.
+\item Inorder 20,30,40,50,60,70,80; preorder 50,30,20,40,70,60,80; postorder 20,40,30,60,80,70,50.
+\item The ancestors whose left subtree has been entered but whose value is not yet printed.
+\item Leaf; one child; two children (inorder successor).
+\item The leftmost node of its right subtree.
+\item Sorted insertion makes every new key a right child, giving height $n$; a self-balancing tree fixes it.
+\item BF $=$ height(left) $-$ height(right); AVL requires $|\mathrm{BF}| \le 1$ at every node.
+\item LL $\to$ right rotation, RR $\to$ left, LR $\to$ left then right, RL $\to$ right then left.
+\item The old root is now the lower node, so its new height depends on children already updated.
+\item Insertion fixes the first unbalanced ancestor and the rest are then balanced; deletion can shorten a subtree and unbalance each ancestor in turn.
+\item $n+1$: there are $2n$ pointers and only $n-1$ edges.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{BINARY TREE}\\
+max at level $i$: $2^i$\\
+max total: $2^{h+1}-1$\\
+full, complete, perfect, skewed\\[5pt]
+\textbf{TRAVERSALS}\\
+inorder L-root-R $\to$ sorted\\
+preorder root-L-R $\to$ copy\\
+postorder L-R-root $\to$ delete\\
+level order needs a queue\\[5pt]
+\textbf{BST}\\
+left $<$ root $<$ right\\
+search/insert/delete $O(h)$\\
+delete: leaf, one child, successor\\
+sorted input $\Rightarrow O(n)$ height\\[5pt]
+\textbf{THREADED}\\
+\sq{NULL} pointers become threads\\
+single or double, flags per node\\
+traversal $O(1)$ extra space\\[5pt]
+\textbf{AVL}\\
+$|\mathrm{BF}| \le 1$, BF = hL $-$ hR\\
+LL right, RR left, LR then RL\\
+insert: one rotation; delete: up to $h$\\
+height $O(\log n)$ always\\[5pt]
+\textbf{TRAPS}\\
+inorder must come out sorted\\
+rotate the child first in LR and RL\\
+update the old root's height first\\
+threaded $\neq$ balanced
+\end{multicols}
+
+\vfill
+\begin{center}\textit{The AVL tree for $\{10,20,30,5,25,40,50,60\}$ was verified by simulation: every balance factor is within $\pm 1$ and the inorder is ascending.}\end{center}
+
+\end{document}

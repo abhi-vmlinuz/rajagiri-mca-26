@@ -1,0 +1,515 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA105 -- Module 1: OS Fundamentals and Linux}
+
+\title{\textbf{Module 1: OS Fundamentals and Linux}\\}
+\author{\large Introduction and evolution, types of operating systems, OS structures,\\services, Linux history, layers, shell and basic commands}
+\date{Exam: Friday 20 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 1.1 to 1.4: introduction to OS (evolution from serial processing through batch, multiprogramming and time sharing), types of operating systems (batch, multiprogramming, time-sharing, real-time, distributed), operating system structures (components, services, system calls, system programs, structures), Linux (history, layers, shell, parent and child processes, files and directories), and Linux basic commands.
+
+This module carries CO1 and is assessed in the CAE-1 paper (which you sit in September) and in Section A of the semester paper. The questions are short-answer and comparison-heavy: expect a 3-mark definition, a 3-mark comparison, and a 9-mark diagram question.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{What an operating system is}
+
+An operating system is a program that acts as an interface between the user and the hardware, and controls and manages the hardware and software resources.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Viewpoint & Meaning\\\midrule
+Extended machine & Presents an abstract, virtual machine to the user; hides the hardware detail. The OS is an "extended machine" that provides a cleaner interface than the bare hardware.\\
+Resource manager & Manages the hardware and software resources: multiplexing CPU, memory, disk, I/O, and enforcing protection.\\
+Virtual machine & Each process sees the machine as if it were the only process running, with its own virtual address space and virtual CPU.\\
+\end{tabularx}
+\end{center}
+
+\subsection{Objectives of an OS}
+\begin{enumerate}
+\item \textbf{Convenience}: make the computer easier to use.
+\item \textbf{Efficiency}: maximise resource utilisation and throughput.
+\item \textbf{Ability to evolve}: allow the system to grow, adding new hardware and features without disrupting users.
+\item \textbf{Protection}: isolate users and processes from each other; control access to resources.
+\item \textbf{Accountability}: track who used what, for auditing and billing.
+\end{enumerate}
+
+\begin{exambox}
+\textbf{Exam Focus.} The classic Silberschatz framing is: \emph{the OS is an extended machine, and the OS is a resource manager and virtual machine.}. When a question asks "what is the role of an OS", give both viewpoints plus the abstraction point. A one-line answer loses marks; three bullet points with one example each scores.
+\end{exambox}
+
+\section{Evolution of operating systems}
+
+\subsection{The evolution chain}
+\[
+\text{Serial processing} \rightarrow \text{Batch processing} \rightarrow
+\text{Multiprogramming} \rightarrow \text{Time sharing} \rightarrow \text{Real time} \rightarrow \text{Distributed}
+\]
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} p{0.22\textwidth} X}
+\toprule Era & Key idea & Limitation it fixes\\\midrule
+Serial processing & One job at a time, operator-driven & CPU idle during I/O\\
+Batch processing & Jobs queued on cards/tape, run by a monitor & No interaction; long turnaround\\
+Multiprogramming & Several jobs in memory, CPU switches on I/O & Still no user interaction\\
+Time sharing & Many users share the CPU via time slices & Overhead; per-user performance varies\\
+Real time & Hard/soft deadlines, deterministic response & Expensive, inflexible\\
+Distributed & Resources spread over networked nodes & Complex failure modes, security\\
+\end{tabularx}
+\end{center}
+
+\subsection{Serial processing}
+Jobs run one after another, in the order submitted. The CPU waits during I/O, so utilisation is poor. The operator had to load each job.
+
+\subsection{Batch processing}
+A \textbf{batch monitor} (or automatic job sequencer) reads jobs from a queue, runs them, and controls I/O. Key device: \textbf{SPOOLing} (Simultaneous Peripheral Operations On-Line), which uses a disk as a buffer so that one job's I/O overlaps another job's CPU work.
+
+\begin{rememberbox}
+\textbf{SPOOLing} = offline I/O + a disk buffer. It converts exclusive device use into a sharable, buffered operation, which is the exact step that improves CPU utilisation from serial to batch.
+\end{rememberbox}
+
+\subsection{Multiprogramming}
+Several jobs are kept in memory at once. When one job waits for I/O, the CPU switches to another ready job. The CPU is therefore busy far more of the time.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Concept & Meaning\\\midrule
+Job & A program loaded and executed\\
+Process & A program in execution, with its own PCB\\
+Degree of multiprogramming & Number of jobs kept in memory simultaneously\\
+Advantages & Higher CPU and I/O utilisation, higher throughput\\
+Disadvantages & Memory contention, OS overhead, possible deadlock\\
+\end{tabularx}
+\end{center}
+
+\subsection{Time sharing}
+Many users interact simultaneously. The CPU cycles among them in short time slices, switching on a timer interrupt or on I/O. Requirements: \textbf{fast response}, \textbf{equal share}, and \textbf{protection from one another}.
+
+\begin{dangerbox}
+Time sharing and real time are different. In time sharing, \emph{equal response time} is the goal; in real time, \emph{guaranteed deadline compliance} is the goal. A time-shared system may have unbounded response time; a real-time system may give different users very unequal service if one of them has a hard deadline.
+\end{dangerbox}
+
+\section{Types of operating systems}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X X}
+\toprule Type & Key characteristic & Typical use\\\midrule
+Batch & Jobs run without user interaction; turnaround may be long but throughput is high & Nightly reports, bulk processing\\
+Multiprogramming & Many jobs in memory; CPU switched on I/O & General servers\\
+Time sharing & Interactive users, time slices, equal share & Terminals, workstations, laptops\\
+Real time & Deadline compliance is the primary goal & Industrial control, avionics, medical devices\\
+Distributed & Resources and users spread over a network & Clusters, cloud, service-oriented systems\\
+\end{tabularx}
+\end{center}
+
+\subsection{Real-time operating systems}
+\begin{itemize}
+\item \textbf{Hard real time}: missing a deadline is a system failure. Airbag controllers, industrial robots, satellite control.
+\item \textbf{Soft real time}: deadlines are desirable but missing them only degrades quality. Video streaming, live audio.
+\end{itemize}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-1 Q1B.} Distinguish between Real-time and Time-Sharing Operating System.
+\end{pyqbox}
+
+\begin{solbox}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X X}
+\toprule Basis & Real-time OS & Time-sharing OS\\\midrule
+Objective & Meet hard deadlines & Give every user a fair share\\
+Response & Deterministic, bounded & Varies with load\\
+Fairness & Not the goal & Fairness is a design goal\\
+Failure & Missing a deadline is unacceptable & Slow response is tolerated\\
+Interaction & Usually non-interactive & Highly interactive\\
+Example & Airbag controller, industrial control & Multi-user server, desktop OS\\\bottomrule
+\end{tabularx}
+\end{center}
+
+The key distinction is the \textbf{goal}: predictability versus fairness. A time-sharing OS tries to give everyone an equal slice of the CPU; a real-time OS tries to guarantee that specific critical events happen on time.
+\end{solbox}
+
+\section{Operating system components and services}
+
+\subsection{System components}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Component & Responsibility\\\midrule
+Process management & Create, terminate, suspend, resume processes; scheduling; deadlock handling\\
+Memory management & Allocate and reclaim memory; address translation; virtual memory; protection\\
+File management & Create, delete, open, close, read, write files; directory and access control\\
+I/O management & Device drivers, buffering, caching, spooling, device allocation\\
+Protection and security & Authentication, authorisation, isolation between users and processes\\
+\end{tabularx}
+\end{center}
+
+\subsection{Operating system services}
+Grouped as \textbf{convenience} (user interface, program execution, file management, system calls), \textbf{efficiency} (resource allocation, accounting, scheduling), and \textbf{protection} (access control, device protection).
+
+\subsection{System calls}
+A \textbf{system call} is the mechanism by which a user program requests a service from the kernel.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.28\textwidth} X}
+\toprule Type & Description\\\midrule
+Process control & Create, terminate, suspend, resume, wait, overlay\\
+File management & Create, open, close, read, write, seek, rename, delete\\
+Device management & Read, write, release devices\\
+Information maintenance & Return current date/time, system statistics\\
+Communication & Send and receive messages, shared memory\\
+\end{tabularx}
+\end{center}
+
+\begin{rememberbox}
+A system call transitions the process from \textbf{user mode} to \textbf{kernel mode}. The transition is a trap (interrupt or syscall instruction), and the return is a privileged return instruction. A \textbf{library call} is different: it is a routine in a user-space library that may or may not involve a system call.
+\end{rememberbox}
+
+\subsection{System programs}
+System programs are shipped with the OS to solve problems not handled by the kernel itself: program loaders and linkers, compilers and interpreters, system utilities (shells, editors, `date`, `mkdir`), and command shells.
+
+\section{Operating system structures}
+
+\subsection{Monolithic structure}
+All the major OS functions are inside one large kernel. Linux (traditional) and MS-DOS are examples. Simple and fast, because there is no message-passing overhead; but a bug anywhere can corrupt the whole system, and it is hard to maintain.
+
+\subsection{Layered structure}
+The system is divided into strictly ordered layers, each using only the layer below. Advantages: easier to debug and verify, a layer can be replaced without affecting others. Disadvantages: an awkward request may have to cross many layers, so performance is poor; layer boundaries are hard to place correctly.
+
+\subsection{Microkernel structure}
+Only the most essential functions (process management, memory management, IPC, scheduling) run in kernel mode. Everything else, including device drivers and the file system, runs in user mode as servers communicating by message passing.
+
+\begin{pyqbox}
+\textbf{Oct 2025 Q1(b)(ii).} Analyze the advantages and disadvantages of Microkernel architecture compared to Monolithic architecture.
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{Advantages of the microkernel:}
+\begin{itemize}
+\item \textbf{Improved reliability and security}: a crash in a driver or file-system server takes down one service, not the whole kernel.
+\item \textbf{Better modularity and maintainability}: services can be written, tested and replaced independently; the kernel stays small and auditable.
+\item \textbf{Easy extension}: new services can be added without changing the kernel.
+\item \textbf{Improved portability}: only the small kernel core is machine-dependent.
+\item \textbf{Secure, fault-isolated execution}: server processes can run with restricted rights.
+\end{itemize}
+
+\textbf{Disadvantages:}
+\begin{itemize}
+\item \textbf{Performance overhead}: every service call is a message-passing round trip through IPC, so system calls and I/O are slower than in a monolith.
+\item \textbf{More complex communication and debugging}: developers must reason about message passing and server states, and a bug can be spread across services.
+\item \textbf{Larger total code base}: much of the OS is now outside the kernel, so the system is not automatically smaller.
+\item \textbf{Process-switching cost}: frequent switches between client and server processes cost more than an in-kernel call.
+\end{itemize}
+
+\textbf{Conclusion:} the microkernel trades raw performance and some complexity for reliability, security and maintainability. It suits systems where failure isolation matters more than raw throughput.
+\end{solbox}
+
+\subsection{Other structures}
+\textbf{Extensible system} (UNIX: system calls are layered over primitives) and \textbf{VM and OS/2} (the OS runs on a virtual machine). A \textbf{hybrid kernel} combines the monolithic and microkernel approaches, as in XNU (used by macOS and iOS) and MINIX.
+
+\section{Linux as the case study}
+
+\subsection{History}
+Linus Torvalds created Linux as a hobby project in 1991, released the first version in 1991, and published version 0.96 in 1993. The GNU project supplied the compiler, shell and utilities, and the Linux kernel was released under the GNU General Public License, making it free and open source.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Concept & Meaning\\\midrule
+Kernel & The core of the OS: manages hardware and resources\\
+Distribution & A packaged kernel plus tools, utilities, installer and desktop\\
+Open source & Source code available for inspection and modification\\
+\end{tabularx}
+\end{center}
+
+\begin{pyqbox}
+\textbf{Oct 2025 Q1(a)(iii).} What is a Linux Distribution? Name any two Linux distributions that are widely used.
+\end{pyqbox}
+
+\begin{solbox}
+A \textbf{Linux distribution} is a complete, ready-to-use operating system that bundles the Linux kernel with a set of user-space tools, libraries, utilities, an installer, and usually a desktop environment. The kernel alone is not a usable operating system for an end user.
+
+\textbf{Two widely used distributions:}
+
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule & Ubuntu & Fedora\\
+\midrule
+Base & Debian & Red Hat\\
+Package manager & \texttt{apt} / \texttt{dpkg} & \texttt{dnf} / \texttt{rpm}\\
+Focus & Ease of use, desktop and server & Cutting edge, developer and enterprise\\
+Release cadence & 6-monthly LTS & Roughly every 6 months\\\bottomrule
+\end{tabular}
+\end{center}
+
+Others: Debian, Red Hat Enterprise Linux (RHEL), Arch Linux, SUSE/openSUSE, Mint.
+\end{solbox}
+
+\subsection{Linux architecture / layers}
+From top to bottom: the \textbf{user space} (shell, editors, utilities, applications), the \textbf{system-call interface} (the boundary into the kernel), and \textbf{kernel space} containing the \textbf{system calls}, the \textbf{process control and scheduling} layer, \textbf{memory management} (virtual memory), the \textbf{file system} (VFS and the drivers), and the \textbf{device drivers} layer, sitting on the \textbf{hardware}.
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-1 Q2B.} Illustrate the architecture of Linux Operating System with detailed description of the layers.
+\end{pyqbox}
+
+\begin{solbox}
+Draw the layered diagram (top to bottom) and annotate each layer:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Layer & Description\\\midrule
+User space & Applications, shells, editors, utilities. Run in user mode; cannot touch hardware directly.\\
+System-call interface & The gateway. A user program calls \texttt{read()}, \texttt{write()}, \texttt{fork()}; the trap switches to kernel mode.\\
+System calls & Thin library of kernel entry points that implement the requested service.\\
+Process control & Process creation, scheduling, signals, IPC, and the PCB management.\\
+Memory management & Physical memory allocation, virtual memory, paging, swapping, and the page cache.\\
+File system & The Virtual File System (VFS) abstraction over the concrete filesystems (ext4, XFS, NFS), plus directory and file handling.\\
+Device drivers & Device-specific code that lets the kernel talk to disks, keyboards and network cards uniformly.\\
+Hardware & The physical machine: CPU, memory, disks, I/O devices.\\
+\end{tabularx}
+\end{center}
+
+State that everything above the system-call interface runs in user mode and everything below runs in kernel mode, and that the boundary is what provides protection.
+\end{solbox}
+
+\section{Linux shell, processes, files and directories}
+
+\subsection{The shell and parent/child processes}
+The \textbf{shell} is the command interpreter. It reads a command line, parses it, resolves the program name through \texttt{PATH}, forks a child process to execute it, and waits for the child.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Term & Meaning\\\midrule
+Parent process & The process that creates another process. Every process except init has exactly one parent.\\
+Child process & The newly created process. Inherits a copy of the parent's address space and open file descriptors.\\
+PID & Process identifier; unique while the process lives. The init process has PID 1.\\
+Orphan & A child whose parent has terminated. It is adopted by init (or a subreaper).\\
+Zombie & A terminated process whose parent has not yet reaped it; it keeps only a PID and exit status.\\
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Exam Focus.} The \texttt{fork()} model is examined more than once. Key points: \texttt{fork()} returns 0 in the child and the child's PID in the parent, so the two branches are distinguished by testing the return value. The child gets a copy-on-write clone of the parent's memory, so variables are \emph{not} shared. \texttt{exec()} replaces the child's image with a new program, keeping the same PID. The parent usually \texttt{wait()}s for the child.
+\end{exambox}
+
+\subsection{Linux file hierarchy structure}
+Everything in Linux is a file, and the whole system is one tree rooted at \texttt{/}. There are no drive letters; other disks are mounted into the tree.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} p{0.22\textwidth} X}
+\toprule Path & Name & Contents\\\midrule
+\texttt{/} & root & The top of the tree; the only directory that must exist\\
+\texttt{/bin} & binaries & Essential user commands (\texttt{ls}, \texttt{cp}, \texttt{cat})\\
+\texttt{/sbin} & system binaries & System administration commands (\texttt{fdisk}, \texttt{mount}, \texttt{init})\\
+\texttt{/etc} & configuration & System-wide config and scripts: \texttt{passwd}, \texttt{shadow}, \texttt{fstab}\\
+\texttt{/usr} & user resources & Programs and libraries, analogous to \texttt{Program Files}\\
+\texttt{/var} & variable data & Logs, spool, temporary files, databases\\
+\texttt{/tmp} & temporary & Scratch space, cleared on reboot\\
+\texttt{/dev} & devices & Device special files (\texttt{/dev/sda}, \texttt{/dev/null})\\
+\texttt{/home} & home & Per-user home directories\\
+\texttt{/root} & root home & Home of the superuser\\
+\texttt{/proc} & process & Virtual filesystem exposing process and kernel state\\
+\texttt{/sys} & system & Kernel and device state in the filesystem\\
+\texttt{/mnt}, \texttt{/media} & mounts & Mount points for removable and temporary filesystems\\
+\end{tabularx}
+\end{center}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-1 (or Aug 2025 CAE-1) Q2A.} Explain the \texttt{/bin} and \texttt{/dev} directories in the Linux File System.
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{\texttt{/bin}:} contains the essential user-level command binaries, the core utilities needed for the system to boot and for basic administration: \texttt{ls}, \texttt{cp}, \texttt{mv}, \texttt{rm}, \texttt{cat}, \texttt{grep}, \texttt{sh}. On modern systems \texttt{/bin} is often a symbolic link to \texttt{/usr/bin} as part of the \emph{usr merge}, but the role is unchanged: user-facing commands.
+
+\textbf{\texttt{/dev}:} contains the \textbf{device special files}. Every device the kernel knows about has an entry here, and the entry is a node that the kernel translates into a driver operation. Character devices are identified by \texttt{c} and block devices by \texttt{b} in \texttt{ls -l}. Examples: \texttt{/dev/sda} (first SCSI/SATA disk), \texttt{/dev/sda1} (its first partition), \texttt{/dev/null} (discards all output), \texttt{/dev/zero} (infinite zeros), \texttt{/dev/random} and \texttt{/dev/urandom} (random bytes), \texttt{/dev/tty} (controlling terminal), and \texttt{/dev/console}.
+\end{solbox}
+
+\section{Linux basic commands}
+
+\subsection{File and directory management commands}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} p{0.24\textwidth} X}
+\toprule Command & Full form & Use\\\midrule
+\texttt{pwd} & print working directory & Prints the absolute path of the current directory\\
+\texttt{ls} & list & Lists directory contents; \texttt{-l} long, \texttt{-a} all including hidden\\
+\texttt{cd} & change directory & Moves to a directory; \texttt{cd ..} goes up, \texttt{cd ~} to home\\
+\texttt{mkdir} & make directory & Creates a directory; \texttt{-p} creates parents\\
+\texttt{rmdir} & remove directory & Removes an empty directory\\
+\texttt{rm} & remove & Deletes files; \texttt{-r} recursive, \texttt{-f} force\\
+\texttt{cp} & copy & Copies files/directories; \texttt{-r} recursive\\
+\texttt{mv} & move & Moves or renames\\
+\texttt{touch} & touch & Creates an empty file, or updates a timestamp\\
+\texttt{cat} & concatenate & Prints file contents; \texttt{-n} numbers lines\\
+\texttt{less}, \texttt{more} & pager & Page through a long file\\
+\texttt{head}, \texttt{tail} & & First or last lines; \texttt{tail -f} follows a log\\
+\texttt{grep} & global regular expression print & Searches for a pattern\\
+\texttt{find} & find & Finds files by name, type or date\\
+\texttt{locate} & locate & Queries a prebuilt filename database; much faster but not live\\
+\texttt{echo} & echo & Prints its arguments\\
+\texttt{man} & manual & Shows the manual page for a command\\
+\texttt{cut} & cut & Selects columns from lines\\
+\texttt{paste} & paste & Merges corresponding lines from files horizontally\\
+\texttt{which}, \texttt{whereis} & & Locate a command\\
+\texttt{chmod} & change mode & Changes permissions\\
+\texttt{ps}, \texttt{top}, \texttt{kill} & & Process control\\
+\texttt{df}, \texttt{du} & disk free/usage & Storage usage\\
+\texttt{free}, \texttt{vmstat} & & Memory usage\\
+\end{tabularx}
+\end{center}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-1 Q1A.} Explain the following commands and their usage with examples: a) \texttt{cat} b) \texttt{touch} c) \texttt{mv} d) \texttt{echo}.
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{(a) \texttt{cat}}  concatenate: displays the contents of one or more files, and can also join files.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.34\textwidth} X}
+\toprule Usage & Meaning\\\midrule
+\texttt{cat file.txt} & Print the file to standard output\\
+\texttt{cat a.txt b.txt} & Concatenate two files in order\\
+\texttt{cat a.txt > b.txt} & Redirect output, overwriting \texttt{b.txt}\\
+\texttt{cat a.txt >> b.txt} & Append output to \texttt{b.txt}\\
+\texttt{cat -n file.txt} & Number the output lines\\
+\end{tabularx}
+\end{center}
+
+\textbf{(b) \texttt{touch}} : creates a new empty file, or updates the access and modification times of an existing file.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.34\textwidth} X}
+\toprule Usage & Meaning\\\midrule
+\texttt{touch notes.txt} & Create an empty file called \texttt{notes.txt}\\
+\texttt{touch existing.txt} & Update its timestamps to now\\
+\texttt{touch -a file.txt} & Update access time only\\
+\texttt{touch -m file.txt} & Update modification time only\\
+\texttt{touch -c file.txt} & Do not create the file if it is missing\\
+\end{tabularx}
+\end{center}
+
+\textbf{(c) \texttt{mv}} : moves or renames files and directories.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.34\textwidth} X}
+\toprule Usage & Meaning\\\midrule
+\texttt{mv old.txt new.txt} & Rename in the current directory\\
+\texttt{mv file.txt /tmp/} & Move into another directory\\
+\texttt{mv -i a b} & Prompt before overwriting\\
+\texttt{mv -v src/* dst/} & Move all contents, showing each move\\
+\end{tabularx}
+\end{center}
+
+\textbf{(d) \texttt{echo}} : prints its arguments, adding a newline.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.34\textwidth} X}
+\toprule Usage & Meaning\\\midrule
+\texttt{echo Hello} & Print \texttt{Hello}\\
+\texttt{echo "text" > f.txt} & Write text into a file, overwriting it\\
+\texttt{echo "text" >> f.txt} & Append a line to a file\\
+\texttt{echo \$PATH} & Print an environment variable\\
+\end{tabularx}
+\end{center}
+\end{solbox}
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Definition (3 marks).} One sentence of definition, then three to five attributes or properties, then one concrete example. Never leave it as a single sentence.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Comparison (3 marks).} Put the two systems in a two-column table with at least four comparison rows: objective, response, fairness, interaction, example. One line per row, no prose.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Architecture or structure diagram (9 marks).} Draw the layered diagram, label every layer, and give two or three sentences describing the boundary between user mode and kernel mode and what each layer does.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Command explanation (3 to 9 marks).} Give the full form, the syntax with one flag, a worked example with the expected output, and one practical use. A command with no example scores poorly.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Practical scenario (9 marks).} Name the OS type, justify it against the workload characteristics (latency, throughput, predictability, interaction), and contrast it with the nearest alternative. "Satellite control system" wants hard real time; "graphics rendering lab" wants throughput and a real-time-capable OS.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item Define an operating system and state its role, with two examples.
+\item Differentiate between batch processing, multiprogramming and time sharing.
+\item What is SPOOLing and which problem does it solve?
+\item List the four components of an operating system and their responsibilities.
+\item What is a system call? Name three types.
+\item Compare monolithic and microkernel architectures.
+\item What is a Linux distribution? Name two.
+\item Draw the layers of the Linux architecture.
+\item What is the difference between a parent process and a child process? What is a zombie process?
+\item Explain the role of \texttt{/etc} and \texttt{/proc}.
+\item What do \texttt{cat}, \texttt{touch}, \texttt{mv}, \texttt{echo}, \texttt{grep}, \texttt{cut} and \texttt{paste} do?
+\item What is the difference between a hard real-time and a soft real-time OS?
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item An OS is a program that acts as an interface between the user and the hardware, controlling and managing hardware and software resources. Examples: Windows, Linux.
+\item Batch: no user interaction, jobs run to completion, high throughput, long turnaround. Multiprogramming: several jobs resident in memory, CPU switches to another job when one waits for I/O. Time sharing: many interactive users share the CPU in time slices with equal response time.
+\item Spooling buffers I/O on disk so that one job's I/O overlaps another job's CPU work. It solves the low CPU utilisation of serial processing.
+\item Process management (creation, scheduling, termination, deadlock); memory management (allocation, virtual memory, protection); file management (files, directories, access control); I/O management (drivers, buffering, caching, device allocation).
+\item A system call is the mechanism by which a user program requests a kernel service, switching the process from user mode to kernel mode. Types: process control, file management, device management, information maintenance, communication.
+\item Monolithic: all major functions in one kernel, fast, but a bug can corrupt the whole system and it is hard to maintain. Microkernel: only the essential functions in the kernel, everything else in user-mode servers communicating by messages; better reliability, security and modularity, but slower due to message-passing overhead.
+\item A distribution bundles the kernel with tools, utilities, an installer and a desktop so it is ready to use. Examples: Ubuntu, Fedora.
+\item User space (applications, shell, utilities) / system-call interface / system calls / process control / memory management / file system / device drivers / hardware. Everything above the system-call interface is user mode; everything below is kernel mode.
+\item A parent creates a child; the child is a separate process with its own PID and a copy-on-write clone of the parent's address space. A zombie is a process that has terminated but whose parent has not yet called \texttt{wait()}, so only its exit status and PID remain.
+\item \texttt{/etc} holds system-wide configuration files such as \texttt{passwd}, \texttt{shadow}, \texttt{fstab} and \texttt{crontab}. \texttt{/proc} is a virtual filesystem exposing live process and kernel state, for example \texttt{/proc/PID/status}.
+\item \texttt{cat} prints or concatenates files; \texttt{touch} creates an empty file or updates timestamps; \texttt{mv} moves or renames; \texttt{echo} prints its arguments; \texttt{grep} searches for a pattern; \texttt{cut} selects columns; \texttt{paste} merges corresponding lines horizontally.
+\item In a hard real-time system missing a deadline is a system failure; in a soft real-time system it only degrades quality. Hard: airbag controllers. Soft: video streaming.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{DEFINITION}\\
+Interface between user and hardware;\\
+controls and manages resources\\[4pt]
+\textbf{EVOLUTION}\\
+Serial $\rightarrow$ Batch $\rightarrow$ Multiprogramming\\
+$\rightarrow$ Time sharing $\rightarrow$ Real time\\
+$\rightarrow$ Distributed\\
+SPOOLing = disk buffer for I/O\\[4pt]
+\textbf{OS TYPES}\\
+Batch: no interaction, high throughput\\
+Time sharing: interactive, fair share\\
+Real time: deadline driven\\
+Hard = miss is failure; Soft = degrade\\[4pt]
+\textbf{STRUCTURES}\\
+Monolithic: one kernel, fast\\
+Layered: strict order, slow\\
+Microkernel: small kernel, IPC servers\\[4pt]
+\textbf{SYSTEM CALL}\\
+User program $\rightarrow$ trap $\rightarrow$ kernel mode\\
+Types: process, file, device, info, comm\\[4pt]
+\textbf{LINUX PATHS}\\
+\texttt{/bin} user commands\\
+\texttt{/sbin} admin commands\\
+\texttt{/etc} configuration\\
+\texttt{/dev} device nodes\\
+\texttt{/proc} process state\\
+\texttt{/tmp} temporary\\[4pt]
+\textbf{DO NOT CONFUSE}\\
+Real time vs time sharing: predictability vs fairness.\\
+System call vs library call.\\
+Monolithic vs microkernel: speed vs isolation.\\
+All Linux files are under one \texttt{/} tree.
+\end{multicols}
+
+\vfill
+\begin{center}\textit{Every Module 1 answer in the six papers is short. Definitions, comparisons and diagrams carry the marks; prose does not.}\end{center}
+
+\end{document}

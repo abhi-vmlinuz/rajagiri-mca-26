@@ -1,0 +1,263 @@
+-- DBMS practical exam practice schemas (Oracle, user MCA)
+-- Run: sqlplus 'mca/mca'@localhost:1521/FREEPDB1 @setup_all.sql
+-- Prefix = exam domain. In the exam the tables have the bare names.
+
+PROMPT '>>> hotel_reservation (Set 4)'
+DROP TABLE HR_BOOKING PURGE;
+DROP TABLE HR_ROOM PURGE;
+DROP TABLE HR_GUEST PURGE;
+
+CREATE TABLE HR_GUEST (
+  guest_id   NUMBER PRIMARY KEY,
+  guest_name VARCHAR2(40),
+  phone      VARCHAR2(15),
+  city       VARCHAR2(30),
+  age        NUMBER
+);
+CREATE TABLE HR_ROOM (
+  room_id        NUMBER PRIMARY KEY,
+  room_type      VARCHAR2(20),
+  rate_per_day   NUMBER,
+  floor_number   NUMBER,
+  status         VARCHAR2(15)
+);
+CREATE TABLE HR_BOOKING (
+  booking_id     NUMBER PRIMARY KEY,
+  guest_id       NUMBER REFERENCES HR_GUEST(guest_id),
+  room_id        NUMBER REFERENCES HR_ROOM(room_id),
+  check_in_date  DATE,
+  number_of_days NUMBER
+);
+
+INSERT INTO HR_GUEST VALUES (201,'Arun Kumar','9876500001','Kochi',34);
+INSERT INTO HR_GUEST VALUES (202,'Meera Nair','9876500002','Ernakulam',28);
+INSERT INTO HR_GUEST VALUES (203,'John Paul','9876500003','Kochi',45);
+INSERT INTO HR_GUEST VALUES (204,'Sita Das','9876500004','Thrissur',31);
+
+INSERT INTO HR_ROOM VALUES (101,'Deluxe',3000,3,'Available');
+INSERT INTO HR_ROOM VALUES (102,'Suite',6000,5,'Available');
+INSERT INTO HR_ROOM VALUES (103,'Standard',1500,2,'Booked');
+INSERT INTO HR_ROOM VALUES (104,'Suite',6500,6,'Available');
+INSERT INTO HR_ROOM VALUES (105,'Deluxe',3200,5,'Available');
+
+INSERT INTO HR_BOOKING VALUES (301,201,102,DATE '2026-11-10',3);
+INSERT INTO HR_BOOKING VALUES (302,202,103,DATE '2026-11-12',2);
+INSERT INTO HR_BOOKING VALUES (303,201,104,DATE '2026-11-15',4);
+INSERT INTO HR_BOOKING VALUES (304,203,105,DATE '2026-11-18',1);
+COMMIT;
+
+PROMPT '>>> online_shopping (Set 5)'
+DROP TABLE OS_ORDERS PURGE;
+DROP TABLE OS_PRODUCT PURGE;
+DROP TABLE OS_CUSTOMER PURGE;
+
+CREATE TABLE OS_CUSTOMER (
+  customer_id   NUMBER PRIMARY KEY,
+  customer_name VARCHAR2(40),
+  email         VARCHAR2(50),
+  city          VARCHAR2(30),
+  join_date     DATE,
+  membership    VARCHAR2(10)
+);
+CREATE TABLE OS_PRODUCT (
+  product_id   NUMBER PRIMARY KEY,
+  product_name VARCHAR2(40),
+  category     VARCHAR2(20),
+  price        NUMBER,
+  stock        NUMBER
+);
+CREATE TABLE OS_ORDERS (
+  order_id   NUMBER PRIMARY KEY,
+  customer_id NUMBER REFERENCES OS_CUSTOMER(customer_id),
+  product_id  NUMBER REFERENCES OS_PRODUCT(product_id),
+  order_date  DATE,
+  quantity    NUMBER
+);
+
+INSERT INTO OS_CUSTOMER VALUES (1,'Riya Menon','riya@mail.com','Kochi',DATE '2025-06-01','Gold');
+INSERT INTO OS_CUSTOMER VALUES (2,'Ajay Shah','ajay@mail.com','Mumbai',DATE '2025-08-15','Silver');
+INSERT INTO OS_CUSTOMER VALUES (3,'Nina Thomas','nina@mail.com','Kochi',DATE '2026-01-10','Gold');
+INSERT INTO OS_CUSTOMER VALUES (4,'Vivek Rao','vivek@mail.com','Pune',DATE '2026-03-20','Bronze');
+
+INSERT INTO OS_PRODUCT VALUES (101,'Laptop','Electronics',45000,12);
+INSERT INTO OS_PRODUCT VALUES (102,'Headphones','Electronics',2500,30);
+INSERT INTO OS_PRODUCT VALUES (103,'Notebook','Stationery',150,100);
+INSERT INTO OS_PRODUCT VALUES (104,'Chair','Furniture',3200,8);
+
+INSERT INTO OS_ORDERS VALUES (1001,1,101,DATE '2026-11-01',1);
+INSERT INTO OS_ORDERS VALUES (1002,2,102,DATE '2026-11-02',2);
+INSERT INTO OS_ORDERS VALUES (1003,1,103,DATE '2026-11-03',5);
+INSERT INTO OS_ORDERS VALUES (1004,3,101,DATE '2026-11-04',1);
+COMMIT;
+
+PROMPT '>>> vehicle_service (Set 6)'
+DROP TABLE VS_SERVICE PURGE;
+DROP TABLE VS_VEHICLE PURGE;
+DROP TABLE VS_MECHANIC PURGE;
+
+CREATE TABLE VS_VEHICLE (
+  vehicle_id    NUMBER PRIMARY KEY,
+  vehicle_number VARCHAR2(15),
+  owner_name    VARCHAR2(40),
+  model         VARCHAR2(20)
+);
+CREATE TABLE VS_MECHANIC (
+  mechanic_id   NUMBER PRIMARY KEY,
+  mechanic_name VARCHAR2(40),
+  specialization VARCHAR2(30),
+  experience    NUMBER,
+  salary        NUMBER
+);
+CREATE TABLE VS_SERVICE (
+  service_id    NUMBER PRIMARY KEY,
+  vehicle_id    NUMBER REFERENCES VS_VEHICLE(vehicle_id),
+  mechanic_id   NUMBER REFERENCES VS_MECHANIC(mechanic_id),
+  service_date  DATE,
+  service_charge NUMBER
+);
+
+INSERT INTO VS_VEHICLE VALUES (1,'KL07AB1234','Arun Kumar','Bike');
+INSERT INTO VS_VEHICLE VALUES (2,'KL07CD5678','Meera Nair','Car');
+INSERT INTO VS_VEHICLE VALUES (3,'KL07EF9012','John Paul','Car');
+INSERT INTO VS_VEHICLE VALUES (4,'KL07GH3456','Sita Das','Bike');
+
+INSERT INTO VS_MECHANIC VALUES (10,'Ravi','Engine Specialist',8,25000);
+INSERT INTO VS_MECHANIC VALUES (11,'Suresh','Electrical',5,18000);
+INSERT INTO VS_MECHANIC VALUES (12,'Prakash','Engine Specialist',12,40000);
+
+INSERT INTO VS_SERVICE VALUES (500,1,10,DATE '2026-10-01',1200);
+INSERT INTO VS_SERVICE VALUES (501,2,10,DATE '2026-10-05',3500);
+INSERT INTO VS_SERVICE VALUES (502,2,12,DATE '2026-10-11',2800);
+INSERT INTO VS_SERVICE VALUES (503,3,11,DATE '2026-10-15',900);
+COMMIT;
+
+PROMPT '>>> college_course (Set 1)'
+DROP TABLE CC_ENROLLMENT PURGE;
+DROP TABLE CC_COURSE PURGE;
+DROP TABLE CC_STUDENT PURGE;
+DROP TABLE CC_DEPARTMENT PURGE;
+
+CREATE TABLE CC_DEPARTMENT (
+  dept_id   NUMBER PRIMARY KEY,
+  dept_name VARCHAR2(30),
+  hod_name  VARCHAR2(40)
+);
+CREATE TABLE CC_STUDENT (
+  student_id NUMBER PRIMARY KEY,
+  student_name VARCHAR2(40),
+  semester   NUMBER,
+  city       VARCHAR2(30),
+  dept_id    NUMBER REFERENCES CC_DEPARTMENT(dept_id)
+);
+CREATE TABLE CC_COURSE (
+  course_id   NUMBER PRIMARY KEY,
+  course_name VARCHAR2(50)
+);
+CREATE TABLE CC_ENROLLMENT (
+  student_id NUMBER REFERENCES CC_STUDENT(student_id),
+  course_id  NUMBER REFERENCES CC_COURSE(course_id),
+  grade      VARCHAR2(2),
+  PRIMARY KEY (student_id, course_id)
+);
+
+INSERT INTO CC_DEPARTMENT VALUES (1,'Computer Science','Dr. Smitha');
+INSERT INTO CC_DEPARTMENT VALUES (2,'Electronics','Dr. Rajeev');
+INSERT INTO CC_DEPARTMENT VALUES (3,'Management','Dr. Leena');
+
+INSERT INTO CC_STUDENT VALUES (1,'Aditya Menon',4,'Kochi',1);
+INSERT INTO CC_STUDENT VALUES (2,'Anjali Roy',4,'Mumbai',1);
+INSERT INTO CC_STUDENT VALUES (3,'Bobby George',6,'Kochi',2);
+INSERT INTO CC_STUDENT VALUES (4,'Chitra Nair',2,'Pune',NULL);
+
+INSERT INTO CC_COURSE VALUES (1,'Database Management Systems');
+INSERT INTO CC_COURSE VALUES (2,'Computer Networks');
+INSERT INTO CC_COURSE VALUES (3,'Management Accounting');
+
+INSERT INTO CC_ENROLLMENT VALUES (1,1,'A');
+INSERT INTO CC_ENROLLMENT VALUES (1,2,'B');
+INSERT INTO CC_ENROLLMENT VALUES (2,1,'A');
+INSERT INTO CC_ENROLLMENT VALUES (3,2,'B');
+COMMIT;
+
+PROMPT '>>> hospital (Set 2)'
+DROP TABLE HM_APPOINTMENT PURGE;
+DROP TABLE HM_PATIENT PURGE;
+DROP TABLE HM_DOCTOR PURGE;
+
+CREATE TABLE HM_DOCTOR (
+  doctor_id NUMBER PRIMARY KEY,
+  doctor_name VARCHAR2(40),
+  specialization VARCHAR2(30),
+  consultation_fee NUMBER
+);
+CREATE TABLE HM_PATIENT (
+  patient_id NUMBER PRIMARY KEY,
+  patient_name VARCHAR2(40),
+  age NUMBER,
+  city VARCHAR2(30)
+);
+CREATE TABLE HM_APPOINTMENT (
+  appointment_id NUMBER PRIMARY KEY,
+  doctor_id NUMBER REFERENCES HM_DOCTOR(doctor_id),
+  patient_id NUMBER REFERENCES HM_PATIENT(patient_id),
+  appointment_date DATE,
+  status VARCHAR2(15)
+);
+
+INSERT INTO HM_DOCTOR VALUES (1,'Dr. Alex','Pediatrics',500);
+INSERT INTO HM_DOCTOR VALUES (2,'Dr. Mary','Cardiology',900);
+INSERT INTO HM_DOCTOR VALUES (3,'Dr. John','Pediatrics',700);
+
+INSERT INTO HM_PATIENT VALUES (1,'Asha','32','Kochi');
+INSERT INTO HM_PATIENT VALUES (2,'Binu','58','Ernakulam');
+INSERT INTO HM_PATIENT VALUES (3,'Chandra','45','Kochi');
+INSERT INTO HM_PATIENT VALUES (4,'Deepa','27','Kochi');
+
+INSERT INTO HM_APPOINTMENT VALUES (1,1,1,DATE '2026-11-01','Completed');
+INSERT INTO HM_APPOINTMENT VALUES (2,2,2,DATE '2026-11-02','Pending');
+INSERT INTO HM_APPOINTMENT VALUES (3,1,1,DATE '2026-11-05','Completed');
+INSERT INTO HM_APPOINTMENT VALUES (4,3,3,DATE '2026-11-06','Completed');
+COMMIT;
+
+PROMPT '>>> restaurant_management (Set 3)'
+DROP TABLE RM_FOOD_ORDER PURGE;
+DROP TABLE RM_CUSTOMER PURGE;
+DROP TABLE RM_RESTAURANT PURGE;
+
+CREATE TABLE RM_RESTAURANT (
+  restaurant_id NUMBER PRIMARY KEY,
+  restaurant_name VARCHAR2(40),
+  location VARCHAR2(30),
+  cuisine_type VARCHAR2(30),
+  rating NUMBER
+);
+CREATE TABLE RM_CUSTOMER (
+  customer_id NUMBER PRIMARY KEY,
+  customer_name VARCHAR2(40),
+  city VARCHAR2(30)
+);
+CREATE TABLE RM_FOOD_ORDER (
+  order_id NUMBER PRIMARY KEY,
+  restaurant_id NUMBER REFERENCES RM_RESTAURANT(restaurant_id),
+  customer_id NUMBER REFERENCES RM_CUSTOMER(customer_id),
+  order_date DATE,
+  total_amount NUMBER,
+  status VARCHAR2(15)
+);
+
+INSERT INTO RM_RESTAURANT VALUES (1,'Spice Garden','Kochi','Indian',4.5);
+INSERT INTO RM_RESTAURANT VALUES (2,'Pizza Hub','Mumbai','Italian',4.2);
+INSERT INTO RM_RESTAURANT VALUES (3,'Dosa Corner','Kochi','South Indian',4.7);
+
+INSERT INTO RM_CUSTOMER VALUES (1,'Arun Kumar','Kochi');
+INSERT INTO RM_CUSTOMER VALUES (2,'Meera Nair','Mumbai');
+INSERT INTO RM_CUSTOMER VALUES (3,'Nina','Kochi');
+
+INSERT INTO RM_FOOD_ORDER VALUES (100,1,1,DATE '2026-11-01',850,'Delivered');
+INSERT INTO RM_FOOD_ORDER VALUES (101,2,2,DATE '2026-11-02',1200,'Delivered');
+INSERT INTO RM_FOOD_ORDER VALUES (102,1,3,DATE '2026-11-03',450,'Pending');
+INSERT INTO RM_FOOD_ORDER VALUES (103,3,1,DATE '2026-11-04',600,'Delivered');
+COMMIT;
+
+PROMPT '>>> DONE. All 6 practice domains ready.'
+EXIT

@@ -1,0 +1,372 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA103 -- Module 5: MS Access Forms and Application Development}
+
+\title{\textbf{Module 5: Microsoft Access, Forms and Application Development}\\}
+\author{\large The Access object model, forms and their controls,\\[2pt]
+validation and input masks, linked tables, and the SDG project}
+\date{Exam: Wednesday 25 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 5.1 and 5.2: basics of MS Access forms, designing forms for data entry and retrieval, validation rules and input masks; and developing socially relevant small-scale applications aligned with the UN Sustainable Development Goals, with emphasis on usability and effective database integration.
+
+\textbf{Do not skip this module.} It reads like the ``soft'' module and it is the one most candidates ignore --- but the October CAE-II gave it a full ten marks (forms, then linked tables), and the semester paper carries a project component. It is also the cheapest ten marks in the subject: it is vocabulary and a diagram of a form, with no computation.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{What Access is, and what it is not}
+
+Microsoft Access is a \emph{desktop} relational database management system. One file (extension \sq{.accdb}) holds the data, the queries, the forms, the reports, the macros and the VBA code. It uses the Jet/ACE engine, is limited to about 2~GB per database, and is designed for a handful of concurrent users on a LAN --- typically up to fifteen in practice, not the theoretical 255.
+
+Compare it honestly with a server DBMS: Oracle or MySQL splits the server from the clients, handles hundreds of users, has a real optimiser and real transaction isolation. Access bundles everything into one file for a single department or a small organisation. That is exactly the right tool for the syllabus 5.2 project, and saying so shows judgement.
+
+\subsection{The six object types}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.14\textwidth} X}
+\toprule Object & Purpose\\
+\midrule
+Table & Stores the data. The only object that holds rows.\\
+Query & A stored question: a SELECT, or an action query that inserts, updates or deletes.\\
+Form & The user interface for entering and viewing data.\\
+Report & Formatted output for printing or PDF.\\
+Macro & A saved sequence of actions, built without code.\\
+Module & VBA code, for anything macros cannot express.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rememberbox}
+\textbf{One-line definitions worth memorising.} A \emph{table} stores, a \emph{query} selects, a \emph{form} edits, a \emph{report} prints. If a question asks why forms exist, the answer is: because typing directly into a datasheet is error-prone and exposes every column, while a form controls what is shown, in what order, with which validation.
+\end{rememberbox}
+
+\section{Forms}
+
+\begin{pyqbox}
+\textbf{Oct 2026 CAE-II Q2A.} Explain the purpose of forms in MS Access and discuss how forms facilitate data entry and data retrieval. Describe the major controls and features commonly used while designing a form. \mkmarks{10}
+\end{pyqbox}
+
+\subsection{Purpose}
+
+A form is the \emph{interface} between a person and the tables. It exists for five reasons:
+
+\begin{enumerate}
+\item \textbf{Controlled data entry} --- show only the fields that matter, in a logical order, with labels and help text. A clerk entering a patient's details should not see the primary key.
+\item \textbf{Validation at the point of entry} --- reject a bad value while the user is still looking at it, rather than at COMMIT.
+\item \textbf{Presentation of one record at a time} --- a datasheet shows forty columns; a form shows one record as a familiar paper-like layout.
+\item \textbf{Retrieval and navigation} --- search boxes, combo boxes, command buttons (First, Previous, Next, New, Find), and subforms that show related rows.
+\item \textbf{Security and simplicity} --- a form can be the only thing a user ever opens, hiding the table entirely.
+\end{enumerate}
+
+\subsection{Bound, unbound and calculated}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} X}
+\toprule Kind & Meaning\\
+\midrule
+Bound form & Has a \emph{Record Source} (a table or query) and edits its rows directly. The normal case.\\
+Unbound form & No record source. Used for dialog boxes, menus, login screens and search panels.\\
+Bound control & Its \emph{Control Source} is a field, e.g.\ \sq{Cust\_Name}. Typing in it writes to that field.\\
+Unbound control & No control source: labels, lines, images, decorative boxes.\\
+Calculated control & Control Source begins with \sq{=}: \sq{=Price*Qty} or \sq{=Date()+30}. Read-only.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{The form's structure}
+
+A form is divided into \emph{sections}: the \textbf{Form Header} (title, logo, command buttons --- printed once), the \textbf{Detail} section (repeated for every record), and the \textbf{Form Footer} (totals, navigation). For printing there are also Page Header and Page Footer. Understanding the sections is what lets you answer ``how would you show a total at the bottom of a form'' --- put the \sq{=Sum(...)} in the footer, not the detail.
+
+\subsection{The controls that earn marks}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Control & Use\\
+\midrule
+Text box & The workhorse: bound to a field, or calculated.\\
+Label & Static text; attached to another control as its caption.\\
+Combo box & Drop-down list. Can be bound to a lookup table, so the user picks a valid value instead of typing one.\\
+List box & Like a combo box but always expanded; good for a short visible list.\\
+Check box & Yes/No field.\\
+Option group & Radio buttons for a small set of mutually exclusive values, bound to one field.\\
+Command button & Runs an action: open a form, run a query, save, print, close.\\
+Subform & Shows the ``many'' side of a one-to-many relationship inside the parent form.\\
+Tab control & Several pages of fields in one form, so a long record does not need scrolling.\\
+Image / line / rectangle & Presentation.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The combo box is the important one.} Set its \emph{Row Source Type} to Table/Query, its \emph{Row Source} to the lookup table, its \emph{Column Count} to 2, its \emph{Column Widths} to \sq{0cm; 5cm} (hiding the id, showing the name), and its \emph{Bound Column} to 1 (storing the id). That is a complete answer to ``how do you stop a user entering an invalid department''.
+
+\textbf{The subform is the second important one.} For a one-to-many relationship --- one invoice, many lines --- the parent form shows the invoice and the subform shows its lines. Link them with \emph{Link Master Fields} and \emph{Link Child Fields} on the invoice id. The user then cannot create an orphan line, because the link supplies the key.
+
+\subsection{Views, and the two ways to build a form}
+
+A form can be seen in \textbf{Design view} (controls and their properties), \textbf{Layout view} (drag things while seeing real data), and \textbf{Form view} (what the user gets). Build with the \emph{Form Wizard} for a first draft over a table or query, then refine in Design view --- an answer that mentions only the wizard sounds like you have never used it.
+
+\section{Validation rules and input masks}
+
+These two are always examined together and are always confused.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X}
+\toprule Feature & What it does\\
+\midrule
+Validation Rule & An expression the value must satisfy, e.g.\ \sq{>=0 And <=100} or \sq{Like "C*"}. Rejects the value.\\
+Validation Text & The message shown when the rule fails. ``Age must be between 0 and 100''.\\
+Input Mask & Controls the \emph{shape} of what is typed, character by character, e.g.\ \sq{0000\textbackslash-0000} for a phone number.\\
+Default Value & Pre-fills a field for a new record.\\
+Required & The field may not be left blank.\\
+Allow Zero Length & Whether an empty string is acceptable in a text field.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The distinction to state: \textbf{a validation rule checks the value; an input mask checks the format}. A phone number mask stops you typing letters at all; a validation rule compares numbers against a range. Use the mask for shape, the rule for meaning.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.09\textwidth} p{0.30\textwidth} X}
+\toprule Mask char & Means & Example use\\
+\midrule
+\sq{0} & Digit required & PIN: \sq{0000}\\
+\sq{9} & Digit or space, optional & Quantity: \sq{999}\\
+\sq{L} & Letter required & Code: \sq{LL\-000}\\
+\sq{?} & Letter optional & Initial: \sq{?}\\
+\sq{A} & Letter or digit required & Roll number: \sq{AAAA0000}\\
+\sq{\&} & Any character required & Free text with a minimum length\\
+\sq{>} & Convert what follows to upper case & \sq{>LL} gives \sq{AB}\\
+\sq{<} & Convert what follows to lower case & \sq{<LL} gives \sq{ab}\\
+\sq{\textbackslash} & Treat the next character as a literal & Phone: \sq{0000\textbackslash-0000}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{rememberbox}
+\textbf{Where do you put the rule: table or form?} Put it in the \emph{table} if the rule must hold no matter how the data arrives; put it in the \emph{form} if it is about this user's interaction. A table-level rule is enforced for every form, every query and every import; a form-level rule only for that form. Access lets you set both, and table-level validation is the better answer because it protects the data rather than the screen.
+\end{rememberbox}
+
+\section{Linked tables versus imported tables}
+
+\begin{pyqbox}
+\textbf{Oct 2026 CAE-II Q2B.} Explain the concept of linked tables in MS Access. Discuss why linked tables are used and how they differ from tables stored directly in an Access database. \mkmarks{10}
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{Concept.} A \emph{linked} table is a table whose definition and connection information live in the Access file, while the actual rows live somewhere else --- another Access database, SQL Server, MySQL, Oracle, or even an Excel sheet or SharePoint list, reached through ODBC. Access keeps only a pointer.
+
+\textbf{Why use them:}
+\begin{enumerate}
+\item \textbf{The data is already elsewhere} --- a company's real system of record is SQL Server; Access is the reporting and data-entry front end.
+\item \textbf{Several people must share it} --- a linked table can be edited by everyone against the central server, while an imported copy would diverge into separate islands.
+\item \textbf{No duplication} --- importing a large table copies it, bloats the 2~GB limit and immediately goes stale. A link is always current.
+\item \textbf{One place to back up and secure} --- the server's backups and permissions apply, rather than a departmental file.
+\item \textbf{Access as a front end} --- forms, reports and queries over server data, which is the standard architecture: \emph{Access for the interface, the server for the data}.
+\end{enumerate}
+
+\textbf{How they differ from a local table:}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} X X}
+\toprule Basis & Local (native) table & Linked table\\
+\midrule
+Where the data lives & Inside the \sq{.accdb} & In the external source\\
+Size against the 2 GB limit & Counts & Does not count\\
+Edits & Written locally & Written through to the source immediately\\
+Offline use & Works & Fails once the source is unreachable\\
+Performance & Fast, local I/O & Depends on the network and the server\\
+Indexes & You can create them & Must exist on the server; Access cannot add them\\
+Referential integrity & Fully enforceable & Cannot be enforced \emph{between} a linked and a local table; enforced on the server for server tables\\
+Sharing & One file, risky for many users & Many users, centrally managed\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{The practical gotcha worth one sentence:} every query over a linked table can pull the whole table across the network before filtering, because Access's optimiser cannot push every predicate down to the server. That is why linked-table queries need the filter to be expressible in the server's own SQL, and why a local copy is sometimes deliberately imported for a heavy report.
+\end{solbox}
+
+\textbf{How to create one:} External Data $\to$ New Data Source $\to$ From Database (or From Other Sources for ODBC) $\to$ Link to the data source by creating a linked table. Access asks for the DSN and credentials, and the table appears in the navigation pane with an arrow icon.
+
+\section{Designing a form: the eight-step procedure}
+
+If the question asks you to \emph{design} a form, write the procedure, not adjectives.
+
+\begin{enumerate}
+\item \textbf{Decide the record source.} A table for the simple case, a query when the form must show joined or filtered rows.
+\item \textbf{Choose the layout.} Columnar (one record per screen) for data entry; datasheet for review; split form for both.
+\item \textbf{Place the bound controls} in the order the user thinks, not the order the columns are declared.
+\item \textbf{Replace every foreign key with a combo box} bound to its lookup table, hiding the id and showing the name.
+\item \textbf{Add a subform} for the ``many'' side of a one-to-many relationship, linked on the key.
+\item \textbf{Set validation} --- rule, text, required, input mask, default --- on the fields that can be got wrong.
+\item \textbf{Add navigation and actions} --- command buttons for New, Save, Delete, Find, Close; a search combo box in the header.
+\item \textbf{Set properties} --- \emph{Allow Edits}, \emph{Allow Deletions}, \emph{Data Entry} (open on a blank record), \emph{Record Locks}, and tab order.
+\end{enumerate}
+
+\begin{rememberbox}
+\textbf{If you only remember one thing about form design}, it is the principle behind all eight steps: \emph{make the correct action the easy one}. A combo box makes an invalid foreign key impossible; a mask makes a malformed phone number impossible; a subform makes an orphan line impossible. Validation is not decoration, it is the cheapest form of data quality.
+\end{rememberbox}
+
+\section{Reports, macros and the switchboard}
+
+\textbf{Reports} present data for printing: grouped, sorted, totalled, with headers and footers, and able to produce invoices, mark sheets or attendance registers. Built in Report Design view with the same controls as forms, plus grouping levels and \sq{=Sum()} in group footers. Export to PDF is what the project submission usually needs.
+
+\textbf{Macros} are saved action sequences --- \sq{OpenForm}, \sq{CloseWindow}, \sq{RunQuery}, \sq{MessageBox} --- created without writing code, often attached to a command button's \emph{On Click} event. \textbf{VBA modules} do the same things with logic, loops and error handling; anything a macro cannot express (per-row processing, custom validation across tables, API calls) needs VBA.
+
+\textbf{A switchboard} is a menu form with buttons that open the other forms and reports, set to open automatically when the database starts. It is what turns a collection of objects into something a non-technical user can operate, and mentioning it is worth a mark in any ``application development'' answer.
+
+\section{The SDG project}
+
+\begin{exambox}
+\textbf{What syllabus 5.2 actually asks for.} A \emph{socially relevant, small-scale application} aligned with the UN Sustainable Development Goals, with emphasis on usability and effective database integration. In practice this means: a real problem, a normalised schema of four to eight tables, forms for data entry, queries for retrieval, at least one report, validation that is actually enforced, and a demonstration. Marks come from the design being coherent, not from the number of tables.
+\end{exambox}
+
+\subsection{A worked blueprint: SDG 3, a community health camp}
+
+Choose a problem where the data is genuinely relational and the users are non-technical --- that is where a form-based application earns its keep.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} p{0.32\textwidth} X}
+\toprule Table & Columns & Why\\
+\midrule
+Patient & patient\_id, name, dob, gender, phone, address & The person, independent of any visit\\
+Camp & camp\_id, camp\_date, location, doctor\_id & Each screening event\\
+Doctor & doctor\_id, name, specialisation & Lookup for the camp's doctor\\
+Visit & visit\_id, patient\_id, camp\_id, height, weight, bp, diagnosis & The many-to-many between patient and camp, with measurements\\
+Medicine & medicine\_id, name, stock, unit & Inventory\\
+Prescription & visit\_id, medicine\_id, dosage & The many-to-many between visit and medicine\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Forms:} \emph{Patient Registration} (single-table, with a phone input mask and a duplicate-name check), \emph{Camp Visit} (camp as the main form, visits as a subform, patient chosen from a combo box), \emph{Prescription} (visit as main, prescription lines as subform).
+
+\textbf{Queries and reports:} patients screened per camp; patients with high blood pressure; medicine stock below reorder level; a printed camp summary for the health officer.
+
+\textbf{Validation to mention:} weight between 1 and 300, BP pattern, camp date not in the future, phone mask, medicine stock cannot go negative (a table-level rule plus a check in the form).
+
+\textbf{Why this is a good answer:} it demonstrates one-to-many (camp--visit), many-to-many resolved through a junction table (patient--camp, visit--medicine), lookups, subforms, validation and reporting. That is the full syllabus of this module demonstrated on a real problem, in six tables.
+
+\subsection{How to present it}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X}
+\toprule Section & What to show\\
+\midrule
+Problem & Who is affected, what goes wrong today (paper registers, lost records), which SDG and which target\\
+Design & ER diagram, then the relational schema with keys, then a line on normalisation to 3NF\\
+Interface & Screenshots of each form with the control types named\\
+Validation & Rule, message and the bad value it rejects\\
+Output & A report and a query result, with the SQL\\
+Evaluation & What works, what you would add, and the honest limitation (single-file Access is not multi-site)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{dangerbox}
+\textbf{Do not claim your project is ``fully normalised and secure'' with nothing behind it.} A viva question follows immediately: \emph{show me}. If you did not implement row-level security, say that Access has file-level and object-level permissions only, and that a server DBMS would be needed for finer control. Knowing the limit scores better than overclaiming.
+\end{dangerbox}
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Forms (10 marks).} Purpose in five bullets, bound/unbound/calculated, then the controls table, then one concrete design: ``for a patient form I would bind to Patient, use a combo box for doctor, a subform for visits, a mask on phone''. The concrete design is what distinguishes a 10 from a 6.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Linked tables (10 marks).} Definition, five reasons, then the difference table (where data lives, size, edits, offline, indexes, integrity, sharing). One sentence on the performance gotcha.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Validation and input masks (10 marks).} Table of the features, then the mask-character table, then the distinction: mask checks shape, rule checks meaning. Give one mask and one rule for the same field to prove you know the difference.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item Name the six object types in an Access database.
+\item Why do forms exist when a datasheet can edit the same data?
+\item Differentiate a bound form and an unbound form.
+\item What is a calculated control, and how is it written?
+\item Which control would you use to pick a department from a list, and which three properties make it work?
+\item What is a subform for, and how are parent and child linked?
+\item Where do you put a total on a form: header, detail or footer? Why?
+\item Differentiate a validation rule and an input mask.
+\item Give the input mask for a ten-digit phone number, and one validation rule for an age field.
+\item Should validation live in the table or the form? Justify.
+\item Differentiate a linked table and an imported table, on four points.
+\item Why can Access not enforce referential integrity between a linked table and a local table?
+\item What is a switchboard, and why does it matter to the user?
+\item Name three SDG-aligned project ideas that would need a junction table.
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item Tables, queries, forms, reports, macros, modules.
+\item A form controls which fields are visible, in what order, with validation and help; a datasheet exposes every column and invites errors.
+\item Bound: has a record source and edits those rows. Unbound: no record source, used for dialogs and menus.
+\item A control whose control source is an expression starting with \sq{=}, e.g.\ \sq{=Price*Qty}.
+\item A combo box; row source type, row source and bound column (with column widths hiding the id).
+\item To show the many side of a one-to-many; linked through Link Master Fields and Link Child Fields on the key.
+\item The form footer, because it is evaluated once per form rather than once per record.
+\item A mask constrains the shape of each character typed; a rule checks the value against a condition.
+\item \sq{0000\textbackslash-0000\textbackslash-00} or \sq{0000000000}; \sq{>=0 And <=120}.
+\item The table, because then it holds for every form, query and import, not just one screen.
+\item Linked: data external, does not count to 2~GB, edits write through, fails offline. Imported: data copied in, counts, works offline, goes stale.
+\item Because Access cannot create indexes or constraints on the external source; the server must enforce it.
+\item A menu form with buttons that open the forms and reports, shown at startup; it makes the application usable without knowing Access.
+\item Health camp (patient--camp via visit), school library (member--book via loan), water-quality survey (site--test via sample).
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{ACCESS OBJECTS}\\
+table stores, query selects,\\
+form edits, report prints,\\
+macro automates, module codes\\[5pt]
+\textbf{FORM BASICS}\\
+bound = record source\\
+unbound = dialog\\
+calculated = \sq{=Price*Qty}\\
+sections: header, detail, footer\\[5pt]
+\textbf{CONTROLS}\\
+text box, label, combo box,\\
+list box, check box, option group,\\
+command button, subform, tab control\\[5pt]
+\textbf{COMBO BOX}\\
+row source type = table/query\\
+row source = lookup table\\
+column count 2, widths \sq{0cm;5cm}\\
+bound column = 1\\[5pt]
+\textbf{SUBFORM}\\
+many side of 1:N\\
+link master $\to$ link child\\[5pt]
+\textbf{VALIDATION}\\
+rule checks value\\
+mask checks shape\\
+text = the error message\\
+table-level beats form-level\\[5pt]
+\textbf{MASKS}\\
+0 digit, 9 optional digit\\
+L letter, ? optional letter\\
+A alphanumeric, \& any\\
+$>$ upper, $<$ lower\\[5pt]
+\textbf{LINKED TABLES}\\
+data lives outside, pointer inside\\
+no 2 GB cost, always current\\
+needs the source, no local indexes\\
+integrity enforced on the server\\[5pt]
+\textbf{TRAPS}\\
+validation rule is not an input mask\\
+subform is not a tab control\\
+linked table is not an import
+\end{multicols}
+
+\vfill
+\begin{center}\textit{This module is ten marks of vocabulary plus a project you have already built. Answer with the control names, the property names, and one concrete design.}\end{center}
+
+\end{document}

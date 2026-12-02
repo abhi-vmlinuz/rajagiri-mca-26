@@ -1,0 +1,617 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA105 -- Module 3: Concurrency, Deadlocks and Shell Scripting}
+
+\title{\textbf{Module 3: Concurrency, Deadlocks and Shell Scripting}\\}
+\author{\large Semaphores, mutexes, Peterson's solution, classical IPC problems,\\deadlock detection/prevention/avoidance/recovery, and Linux shell scripting}
+\date{Exam: Friday 20 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 3.1 to 3.4: concurrency management (process synchronization, semaphore, Peterson's solution, mutex, mutual exclusion), classical IPC problems (producer-consumer, readers-writers, dining philosophers), deadlocks (detection via the resource-allocation graph, prevention, the Banker's algorithm for avoidance, deadlock recovery), and shell variables, redirection, filters and shell scripting.
+
+This module carries CO3 and is assessed by the CAE-2 paper (October) and by long questions in the semester paper. The Oct 2026 CAE-2 paper that you just sat led with a Dining Philosophers question and a Banker's Algorithm question, so both are near-certain on 20 November.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{The critical-section problem}
+
+Concurrent processes may need to share data. The \textbf{critical section} is the part of a process where it accesses shared data or resources. The three requirements are:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X}
+\toprule Requirement & Meaning\\\midrule
+Mutual exclusion & Only one process at a time may be in its critical section\\
+Progress & If no process is in the critical section and some wants to enter, one of them must be allowed in, so the system does not deadlock\\
+Bounded waiting & A process that requests entry must be granted it within a finite number of steps, so no process starves\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Structure of a solution}
+The critical-section approach has three parts: the \textbf{entry section} (requests permission), the \textbf{critical section} (the guarded work), and the \textbf{exit section} (releases permission). The remaining code is the \textbf{remainder section}.
+
+\begin{rememberbox}
+The three solutions below all try to satisfy the same three requirements using different hardware mechanisms: a software flag (Peterson), a lock variable (mutex), and a counting primitive (semaphore).
+\end{rememberbox}
+
+\section{Peterson's solution}
+
+Peterson's algorithm is a software solution for two processes that uses only shared flags and does not require special hardware instructions.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.28\textwidth} X}
+\toprule Shared variable & Purpose\\\midrule
+\texttt{flag[i]} & Set to true when process $i$ wants to enter the critical section\\
+\texttt{turn} & Whose turn it is to enter when both want in\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{X X}
+\toprule Process $P_i$ & Process $P_j$\\\midrule
+\texttt{flag[i] = true;}\\
+\texttt{while (flag[j] \&\& turn == j) wait;}\\
+\quad \emph{critical section}\\
+\texttt{flag[i] = false;}\\
+\emph{remainder section}
+&
+\texttt{flag[j] = true;}\\
+\texttt{while (flag[i] \&\& turn == i) wait;}\\
+\quad \emph{critical section}\\
+\texttt{flag[j] = false;}\\
+\emph{remainder section}\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Why it works}
+The \texttt{turn} variable breaks the tie. If both processes set their flags at the same time, the one whose turn it is proceeds, and the other waits. When the first process exits it clears its flag, so the second proceeds. It satisfies mutual exclusion, progress and bounded waiting, and it works on a single processor, where a \texttt{wait} is implemented as a spin loop that yields the CPU.
+
+\begin{pyqbox}
+\textbf{Oct 2025 Q3(b).} How does Peterson's solution ensure mutual exclusion between processes?
+\end{pyqbox}
+
+\begin{solbox}
+Peterson's solution ensures mutual exclusion using two shared variables and a tie-break rule.
+
+\textbf{Setup.} Each process $P_i$ has a boolean \texttt{flag[i]}, set to \emph{true} when $P_i$ wants to enter the critical section, and there is a shared \texttt{turn} variable saying whose turn it is.
+
+\textbf{The protocol.} Before entering, $P_i$ sets \texttt{flag[i] = true}. It then waits while \emph{both} \texttt{flag[j]} is true \emph{and} \texttt{turn == j}, that is, while the other process also wants in and it is the other's turn. Only when one of those conditions fails does $P_i$ enter. On exit, $P_i$ sets \texttt{flag[i] = false}.
+
+\textbf{Why mutual exclusion holds.} Suppose $P_i$ and $P_j$ were in the critical section at the same time. Consider the last assignment to \texttt{turn} before both entered. If \texttt{turn} was set to $i$, then $P_j$ saw \texttt{turn == i} and, provided \texttt{flag[i]} was true, $P_j$ would have waited and could not have entered. If instead $P_j$ entered first, then \texttt{flag[i]} became true only after $P_j$ was already inside, and the condition \texttt{flag[j] \&\& turn == j} made $P_i$ wait. Either way both cannot be inside at once.
+
+\textbf{The tie-break.} The \texttt{turn} variable handles the simultaneous request case deterministically, so one process is allowed in and the other is delayed rather than both spinning forever. The exit statement \texttt{flag[i] = false} is what allows the waiting process to proceed, and because the wait is bounded by one process completing, progress and bounded waiting also hold.
+\end{solbox}
+
+\section{Mutex and semaphore}
+
+\subsection{Mutex}
+A \textbf{mutex} (mutual exclusion lock) is a binary lock with only two states, locked (1) and unlocked (0). A process must acquire the mutex before entering the critical section and release it afterwards. Only one process can hold the mutex at a time.
+
+\begin{exambox}
+\textbf{Worked, mutex code.}
+\begin{verbatim}
+semaphore mutex = 1;
+P(mutex);          // wait(mutex) / lock()
+    // critical section
+V(mutex);          // signal(mutex) / unlock()
+\end{verbatim}
+\end{exambox}
+
+\subsection{Semaphore}
+A \textbf{semaphore} is a counting synchronisation primitive, a non-negative integer $S$ with two atomic operations:
+
+\begin{itemize}
+\item \textbf{wait(S)} / \textbf{P(S)} / \textbf{down(S)}: if $S>0$, decrement $S$ and continue; otherwise block the calling process.
+\item \textbf{signal(S)} / \textbf{V(S)} / \textbf{up(S)}: increment $S$, and if any process is blocked on $S$, wake one of them.
+\end{itemize}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Type & Meaning\\\midrule
+Binary semaphore & Takes only values 0 and 1; equivalent to a mutex, but with a different programming style\\
+Counting semaphore & Any non-negative integer; useful for limiting access to $n$ identical resources\\
+Mutex & A lock with an owner; only the owner may unlock it\\
+\end{tabularx}
+\end{center}
+
+\begin{dangerbox}
+A mutex and a binary semaphore are \emph{not} the same. A mutex has ownership: only the process that locked it can unlock it, so it is not subject to priority inversion between lock and unlock. A binary semaphore has no ownership: any process that signals it can release the lock, which can leave the critical section unlocked unexpectedly. In practice, a mutex is the right choice for mutual exclusion.
+\end{dangerbox}
+
+\section{Classical IPC problems}
+
+\subsection{Producer-consumer (bounded buffer)}
+One or more \textbf{producer} processes generate data and place it in a shared buffer; one or more \textbf{consumer} processes remove it. The buffer has a finite size $N$, so the two sides must synchronise.
+
+The classic solution uses three semaphores:
+\begin{itemize}
+\item \texttt{mutex} = 1, for mutual exclusion over the buffer itself.
+\item \texttt{full} = 0, counting filled slots; producer waits on it.
+\item \texttt{empty} = $N$, counting free slots; consumer waits on it.
+\end{itemize}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{X X}
+\toprule Producer & Consumer\\\midrule
+\texttt{P(empty);} & \texttt{P(full);}\\
+\texttt{P(mutex);} & \texttt{P(mutex);}\\
+\quad \emph{insert item into buffer} & \quad \emph{remove item from buffer}\\
+\texttt{V(mutex);} & \texttt{V(mutex);}\\
+\texttt{V(full);} & \texttt{V(empty);}\\\bottomrule
+\end{tabularx}
+\end{center}
+
+The order matters: the producer waits on \texttt{empty} (a free slot) \emph{before} taking the mutex, and the consumer waits on \texttt{full} (an item) before taking the mutex. Swapping these two pairs causes deadlock.
+
+\subsection{Readers-writers}
+Many readers may read the shared data concurrently, but a writer needs exclusive access. The solution uses a read-count variable plus \texttt{rmutex} (guards the count) and \texttt{wmutex} (guards the data), with the first reader taking \texttt{wmutex} and the last reader releasing it.
+
+\begin{exambox}
+\textbf{Exam Focus.} Draw the shared buffer and label \texttt{mutex}, \texttt{full} and \texttt{empty} on the diagram, and state the wait/signal order for both sides. Oct 2025 Q3(a)(i) asked for the code snippets, so write them out in full.
+\end{exambox}
+
+\subsection{Dining philosophers}
+$N$ philosophers sit at a round table with one fork between each pair. Each philosopher alternates between thinking and eating, and needs \textbf{two} forks (one on each side) to eat. The problem is to allocate the forks so that no philosopher starves and none deadlocks.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.30\textwidth} X}
+\toprule Naive approach & Failure\\\midrule
+Each philosopher picks up the left fork, then the right fork & If all pick up the left fork first, every philosopher waits for the right fork \textendash{} deadlock\\
+All pick up left fork then release it, then pick up right & Not a solution; still can interleave badly\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{X X}
+\toprule Solution & Idea\\\midrule
+Semaphore solution & \texttt{semaphore fork[N] = 1}. Philosopher $i$ does \texttt{P(fork[i])} then \texttt{P(fork[(i+1)\%N])}. It works but can still deadlock if all pick up their left fork first.\\
+Resource hierarchy & Number the forks $0\ldots N-1$. Philosopher $i$ always takes the \emph{lower-numbered} fork first. This breaks the circular wait and eliminates deadlock.\\
+Odd-even solution & Even-numbered philosophers pick left then right; odd-numbered pick right then left. At most one philosopher waits, so there is no deadlock and no starvation.\\
+\end{tabularx}
+\end{center}
+
+\begin{pyqbox}
+\textbf{Oct 2026 CAE-2 Q1A.} Explain the Dining Philosophers Problem. Give a solution for the same using semaphore.
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{The problem.} $N$ philosophers sit around a circular table with $N$ forks, one between each pair of philosophers. A philosopher alternates between thinking and eating. To eat, a philosopher must acquire \emph{both} the fork on his left and the fork on his right. There are only $N$ forks, so if every philosopher grabs one fork at the same time, nobody can proceed and the system deadlocks. The task is to find an allocation that guarantees progress and fairness.
+
+\textbf{Semaphore solution.}
+\begin{verbatim}
+semaphore fork[N] = 1;   // one token per fork
+
+philosopher_i() {
+    P(fork[i]);              // pick up left fork
+    P(fork[(i+1) % N]);      // pick up right fork
+    eat();                   // critical section
+    V(fork[(i+1) % N]);      // release right fork
+    V(fork[i]);              // release left fork
+    think();                 // remainder section
+}
+\end{verbatim}
+
+Each fork is protected by its own counting semaphore, so only one philosopher can hold it. The \texttt{P} and \texttt{V} operations are atomic, so the acquire/release cannot be interleaved badly.
+
+\textbf{Limitation.} This solution prevents mutual exclusion problems but can still deadlock: if all $N$ philosophers execute \texttt{P(fork[i])} before any executes \texttt{P(fork[i+1])}, each holds one fork and waits for the other, producing a circular wait.
+
+\textbf{Standard fix.} Break the circular wait with a resource hierarchy: number the forks $0..N-1$ and require every philosopher to acquire the lower-numbered fork first. Then no philosopher holds a high-numbered fork while waiting for a low-numbered one, so the circular wait cannot form.
+\end{solbox}
+
+\section{Deadlocks}
+
+\subsection{The concept}
+A set of processes is \textbf{deadlocked} when every process in the set is waiting for an event that can only be caused by another process in the same set. The deadlock is \emph{permanent} because no external intervention can change the situation.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} X}
+\toprule Condition & Meaning\\\midrule
+Mutual exclusion & At least one resource is held in a non-sharable mode\\
+Hold and wait & A process holds at least one resource and waits for others\\
+No preemption & Resources cannot be forcibly removed; they are released only voluntarily\\
+Circular wait & A set of processes $P_1,\dots,P_n$ exists such that $P_i$ waits for a resource held by $P_{i+1}$, and $P_n$ waits for a resource held by $P_1$\\\bottomrule
+\end{tabularx}
+\end{center}
+
+All four must hold simultaneously for a deadlock. Breaking any one prevents it.
+
+\begin{dangerbox}
+Deadlock is not starvation and it is not livelock. In \textbf{starvation} the system keeps running but a process is indefinitely denied a resource (poor scheduling fairness). In \textbf{livelock} processes keep changing state but make no progress. In \textbf{deadlock} the affected processes make no progress at all.
+\end{dangerbox}
+
+\subsection{Resource-allocation graph (RAG)}
+A directed graph with processes as circles and resources as squares. A resource square has dots, one per instance.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Edge & Meaning\\\midrule
+Assignment edge $R \to P$ & Resource instance is assigned to process $P$\\
+Request edge $P \to R$ & Process $P$ is requesting an instance of resource $R$\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Exam Focus.} Oct 2025 Q3(a)(iii) asks: "What is a claim edge in RAG? What is the prerequisite to include a claim edge in a RAG?"
+
+\textbf{Answer.} In a resource-allocation graph the \textbf{request edge} is the edge from a process to a resource it wants, and the \textbf{assignment edge} (also called a \emph{claim} edge) is the edge from a resource instance to the process that currently holds it. The prerequisite for including a claim (assignment) edge $R \to P$ is that process $P$ must actually be holding that instance of resource $R$; a claim edge is added only when an instance is allocated, and it is removed when the process releases the instance. A process may request a resource without holding it, in which case only a request edge $P \to R$ is present.
+\end{exambox}
+
+\textbf{Detection.} If the graph contains a cycle, a deadlock \emph{may} exist. With one instance per resource, a cycle \emph{guarantees} a deadlock. With multiple instances per resource, a cycle is necessary but not sufficient.
+
+\subsection{Handling approaches}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Approach & Idea\\\midrule
+Prevention & Statically refuse to allow one of the four conditions to arise\\
+Avoidance & Dynamically decide whether granting a request is safe (Banker's algorithm)\\
+Detection and recovery & Let deadlocks happen; detect them and break them\\
+Ignore & The ostrich approach; assume they are rare and the OS will crash\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Deadlock prevention}
+Break each condition:
+\begin{itemize}
+\item \textbf{Mutual exclusion}: make resources sharable where possible.
+\item \textbf{Hold and wait}: require all resources to be requested at once, or release everything before requesting more.
+\item \textbf{No preemption}: if a process requests a resource that cannot be granted immediately, preempt all resources it currently holds.
+\item \textbf{Circular wait}: impose a total ordering on resource types; a process may request only resources of a higher type than those it already holds.
+\end{itemize}
+
+\subsection{Deadlock avoidance and the Banker's algorithm}
+In \textbf{avoidance}, the OS knows the maximum claim of each process in advance and grants a request only if the resulting state is safe.
+
+A \textbf{safe state} is one from which \textbf{every} process can eventually complete. The algorithm computes the \textbf{Need} matrix, then repeatedly finds a process whose Need is satisfied by the current \textbf{Work} vector, completes it (adding its Allocation to Work), and continues.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X}
+\toprule Matrix & Definition\\\midrule
+Allocation & $A_{ij}$: instances of resource $R_j$ currently held by process $P_i$\\
+Max & $M_{ij}$: maximum instances of $R_j$ that $P_i$ will ever need\\
+Need & $N_{ij}=M_{ij}-A_{ij}$: additional instances of $R_j$ still needed by $P_i$\\
+Available & $V_j$: unallocated instances of resource $R_j$\\
+Work & $W_j=V_j$: a working copy of Available that grows as processes finish\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{answerbox}
+\textbf{Banker's algorithm, step by step.}
+\begin{enumerate}
+\item Compute $\text{Need}=\text{Max}-\text{Allocation}$.
+\item Set $\text{Work}=\text{Available}$ and mark all processes unfinished.
+\item Find an unfinished process $P_i$ with $\text{Need}_i\le\text{Work}$. If none exists, the state is \textbf{unsafe}.
+\item Pretend $P_i$ finishes: $\text{Work}=\text{Work}+\text{Allocation}_i$, and mark $P_i$ finished.
+\item Go to step 3. If all processes can finish, the state is \textbf{safe}; the order in which they finished is a \textbf{safe sequence}.
+\end{enumerate}
+\end{answerbox}
+
+\begin{pyqbox}
+\textbf{Oct 2026 CAE-2 Q1B.} Three resources A, B, C and four processes $P_0$ to $P_3$. At $T_0$:
+
+\begin{center}\small
+\begin{tabular}{l|ccc|ccc|ccc}
+\toprule & \multicolumn{3}{c|}{Allocation} & \multicolumn{3}{c}{Max} & \multicolumn{3}{c}{Available}\\
+& A&B&C&A&B&C&A&B&C\\\midrule
+$P_0$ & 1&0&1&2&1&1&2&1&1\\
+$P_1$ & 2&1&2&5&4&4&&&\\
+$P_2$ & 3&0&0&3&1&1&&&\\
+$P_3$ & 1&0&1&1&1&1&&&\\\bottomrule
+\end{tabular}
+\end{center}
+
+(i) Compute the Need matrix. (ii) Is the system in a safe state? Why or why not?
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{(i) Need matrix}, $\text{Need}=\text{Max}-\text{Allocation}$:
+
+\begin{center}\small
+\begin{tabular}{l|ccc}
+\toprule & A&B&C\\\midrule
+$P_0$ & $2-1=1$ & $1-0=1$ & $1-1=0$\\
+$P_1$ & $5-2=3$ & $4-1=3$ & $4-2=2$\\
+$P_2$ & $3-3=0$ & $1-0=1$ & $1-0=1$\\
+$P_3$ & $1-1=0$ & $1-0=1$ & $1-1=0$\\\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{(ii) Is the state safe?}
+
+Start with $\text{Work}=\text{Available}=(2,1,1)$.
+
+\begin{center}\small
+\begin{tabular}{l|ccc|l}
+\toprule Process & Need & Work & Satisfied? & Action\\\midrule
+$P_0$ & (1,1,0) & (2,1,1) & Yes & Work $\to$ (3,1,2)\\
+$P_1$ & (3,3,2) & (3,1,2) & No & needs 3 of B, only 1 available\\
+$P_2$ & (0,1,1) & (3,1,2) & Yes & Work $\to$ (6,1,2)\\
+$P_3$ & (0,1,0) & (6,1,2) & Yes & Work $\to$ (7,1,3)\\
+$P_1$ & (3,3,2) & (7,1,3) & No & still needs 3 of B, only 1 available\\\bottomrule
+\end{tabular}
+\end{center}
+
+$P_0$, $P_2$ and $P_3$ can complete, but $P_1$ can never be satisfied: it needs 3 instances of resource B while only 1 is ever available. The maximum total of B across all processes is $2+4+1+1=8$, and 7 of those are already allocated, so B is permanently short.
+
+\textbf{Conclusion: the system is NOT in a safe state.} There is no safe sequence, because $P_1$ can never obtain its remaining need of resource B.
+\end{solbox}
+
+\begin{pyqbox}
+\textbf{Nov 2024 Q16(b).} Resources A, B, C, D and processes $P_0$ to $P_4$:
+
+\begin{center}\small
+\begin{tabular}{l|rrrr|rrrr|rrrr}
+\toprule & \multicolumn{4}{c|}{Allocation} & \multicolumn{4}{c}{Maximum} & \multicolumn{4}{c}{Available}\\
+& A&B&C&D&A&B&C&D&A&B&C&D\\\midrule
+$P_0$ & 2&0&0&1&4&2&1&2&3&3&2&1\\
+$P_1$ & 3&1&2&1&5&2&5&2&&&&\\
+$P_2$ & 2&1&0&3&2&3&1&6&&&&\\
+$P_3$ & 1&3&1&2&1&4&2&4&&&&\\
+$P_4$ & 1&4&3&2&3&6&6&5&&&&\\\bottomrule
+\end{tabular}
+\end{center}
+
+If a new request from $P_1$ arrives for resources A, B, C, D of $(1,1,0,0)$, will the system be in a safe state if it is granted using Banker's algorithm?
+\end{pyqbox}
+
+\begin{solbox}
+\textbf{Step 1: current state.} Need $=\text{Max}-\text{Allocation}$:
+
+\begin{center}\small
+\begin{tabular}{l|rrrr}
+\toprule & A&B&C&D\\\midrule
+$P_0$ & 2&2&1&1\\
+$P_1$ & 2&1&3&1\\
+$P_2$ & 0&2&1&3\\
+$P_3$ & 0&1&1&2\\
+$P_4$ & 2&2&3&3\\\bottomrule
+\end{tabular}
+\end{center}
+
+Work $=$ Available $=$ (3,3,2,1).
+\begin{itemize}
+\item $P_0$ need (2,2,1,1) $\le$ (3,3,2,1): yes. Work $\to$ (5,3,2,2).
+\item $P_3$ need (0,1,1,2) $\le$ (5,3,2,2): yes. Work $\to$ (6,6,3,4).
+\item $P_4$ need (2,2,3,3) $\le$ (6,6,3,4): yes. Work $\to$ (7,10,6,6).
+\item $P_1$ need (2,1,3,1) $\le$ (7,10,6,6): yes. Work $\to$ (10,11,8,7).
+\item $P_2$ need (0,2,1,3) $\le$ (10,11,8,7): yes.
+\end{itemize}
+Safe sequence $P_0,P_3,P_4,P_1,P_2$. The current state is \textbf{safe}.
+
+\textbf{Step 2: grant the request.} $P_1$ receives $(1,1,0,0)$, so its new Allocation is $(4,2,2,1)$ and Available becomes $(3-1,3-1,2-0,1-0)=(2,2,2,1)$. New Need for $P_1$ is $(5-4,2-2,5-2,2-1)=(1,0,3,1)$.
+
+Work $=$ (2,2,2,1).
+\begin{itemize}
+\item $P_0$ need (2,2,1,1) $\le$ (2,2,2,1): yes. Work $\to$ (4,2,2,2).
+\item $P_3$ need (0,1,1,2) $\le$ (4,2,2,2): yes. Work $\to$ (5,5,3,4).
+\item $P_4$ need (2,2,3,3) $\le$ (5,5,3,4): yes. Work $\to$ (6,9,6,6).
+\item $P_1$ need (1,0,3,1) $\le$ (6,9,6,6): yes. Work $\to$ (10,11,8,7).
+\item $P_2$ need (0,2,1,3) $\le$ (10,11,8,7): yes.
+\end{itemize}
+All processes can still finish, with safe sequence $P_0,P_3,P_4,P_1,P_2$.
+
+\textbf{Conclusion: the system remains in a safe state, so the request CAN be granted.}
+\end{solbox}
+
+\subsection{Deadlock recovery}
+Once a deadlock is detected, recovery needs one of:
+\begin{itemize}
+\item \textbf{Process termination}: kill all deadlocked processes, or kill one at a time based on priority, execution time, or resources held.
+\item \textbf{Resource preemption}: forcibly take a resource away from a victim and roll it back to a safe state.
+\item \textbf{Rollback}: restart a process at a checkpoint before the deadlock.
+\end{itemize}
+
+\section{Shell variables, redirection and scripting}
+
+\subsection{Shell variables}
+A variable is a name mapped to a value. Types:
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X}
+\toprule Type & Description\\\midrule
+Regular / shell variable & Ordinary variables set by the user or the shell\\
+Read-only & Cannot be changed after assignment (\texttt{readonly NAME=value})\\
+Export & Passed to child processes as environment variables\\
+Local & Scoped to a function (in bash, declared with \texttt{local})\\
+Positional & \texttt{\$1}, \texttt{\$2}, \dots are the arguments passed to the script\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.34\textwidth} X}
+\toprule Command & Purpose\\\midrule
+\texttt{var=value} & Assign a value (no spaces around \texttt{=})\\
+\texttt{echo \$var} & Read a variable\\
+\texttt{unset var} & Remove a variable\\
+\texttt{export VAR=value} & Make a variable visible to child processes\\
+\texttt{env} / \texttt{printenv} & List environment variables\\
+\texttt{read var} & Read a value from standard input\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Exam Focus.} Oct 2025 Q3(b)(iii) asks about the role of \texttt{exec()} and Aug 2025 asks about shell variables. The classic trap: in the shell, \texttt{name=value} \emph{assigns} the variable, while \texttt{name = value} \emph{passes} \texttt{name=value} as an argument to the command \texttt{name}, which usually fails with "command not found". Quote it as \texttt{"\$name"}.
+\end{exambox}
+
+\subsection{Input and output redirection}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X}
+\toprule Symbol & Meaning\\\midrule
+\texttt{>} & Redirect standard output, overwriting the file\\
+\texttt{>>} & Redirect standard output, appending to the file\\
+\texttt{<} & Redirect standard input from a file\\
+\texttt{2>} & Redirect standard error\\
+\texttt{2>\&1} & Send standard error to wherever standard output goes\\
+\texttt{\&} & Run the command in the background\\
+\texttt{|} & Pipe the output of one command into the next\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Filters}
+A filter reads from standard input and writes to standard output, so filters can be chained with pipes.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X}
+\toprule Filter & Use\\\midrule
+\texttt{grep} & Select lines matching a pattern (regular expression)\\
+\texttt{sed} & Stream editor: substitute, delete, insert lines\\
+\texttt{awk} & Pattern-driven field-by-field processing and reporting\\
+\texttt{cut} & Select columns by delimiter or character position\\
+\texttt{paste} & Merge corresponding lines from several files horizontally\\
+\texttt{uniq} & Report or remove adjacent duplicate lines\\
+\texttt{sort} & Sort lines; \texttt{-n} numeric, \texttt{-u} unique, \texttt{-k} key\\
+\texttt{head}, \texttt{tail} & First or last lines\\
+\texttt{tr} & Translate or delete characters\\
+\texttt{wc} & Count lines, words, characters\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Worked, filter pipeline.} Show the number of distinct users in a log file:
+\begin{verbatim}
+awk '{print $1}' access.log | sort | uniq | wc -l
+\end{verbatim}
+Count how many lines contain an error:
+\begin{verbatim}
+grep -c "ERROR" app.log
+\end{verbatim}
+Replace every occurrence of a word in a file:
+\begin{verbatim}
+sed 's/oldname/newname/g' config.txt
+\end{verbatim}
+\end{exambox}
+
+\subsection{Writing and running a shell script}
+\begin{enumerate}
+\item Create the file with an editor, for example \texttt{nano myscript.sh}, or use a here-document.
+\item Put the shebang on the first line: \texttt{\#!/bin/bash}.
+\item Make it executable: \texttt{chmod +x myscript.sh}.
+\item Run it: \texttt{./myscript.sh}.
+\end{enumerate}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{X X}
+\toprule Feature & Example\\\midrule
+Variables and parameters & \texttt{name="Eli"; echo \$name}, \texttt{\$1} for the first argument\\
+Comments & A line beginning with \texttt{\#}\\
+Control flow & \texttt{if/then/else}, \texttt{for}, \texttt{while}, \texttt{case}\\
+Reading input & \texttt{read -p "Name: " name}\\
+Command substitution & \texttt{count=\$(ls | wc -l)}\\
+Arithmetic & \texttt{\$((a + b))} or \texttt{let}\\
+Exit status & \texttt{\$?} holds the status of the last command\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{exambox}
+\textbf{Worked script.}
+\begin{verbatim}
+#!/bin/bash
+# Count the lines in a file and report the largest
+file="$1"
+if [ ! -f "$file" ]; then
+    echo "Error: $file not found"
+    exit 1
+fi
+lines=$(wc -l < "$file")
+echo "$file has $lines lines"
+\end{verbatim}
+\end{exambox}
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Semaphore or algorithm code (9 marks).} Name the semaphores and their initial values, write the wait/signal sequence for each participant, then state the correctness argument (mutual exclusion, progress, bounded waiting) in two sentences.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Banker's algorithm (9 marks).} Show the Allocation, Max, Available and Need matrices. Show each iteration of the Work vector. Give the safe sequence, or state that the state is unsafe and identify the process that can never be satisfied. The Work vector table is what earns the marks.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Deadlock question (9 marks).} State the four necessary conditions, name the handling approach (prevention, avoidance, detection/recovery), give the RAG construction with both edge types, and apply the chosen algorithm.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Shell question (3 to 9 marks).} Give the syntax with a concrete example, then the output. For filters, give the command, what it does, and one worked example.
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item State the three requirements of the critical-section problem.
+\item Explain Peterson's solution and how it breaks the tie.
+\item Differentiate between a mutex and a binary semaphore.
+\item What are the three semaphores used in the producer-consumer problem, and why is the order of wait and signal significant?
+\item Explain the dining philosophers problem and give the resource-hierarchy solution.
+\item State the four necessary conditions for deadlock.
+\item What is a claim edge in a resource-allocation graph, and what is its prerequisite?
+\item Differentiate between deadlock, starvation and livelock.
+\item List the four ways a deadlock can be handled.
+\item What is a safe state? How does the Banker's algorithm find a safe sequence?
+\item Differentiate between deadlock prevention and deadlock avoidance.
+\item Explain shell variables, redirection and filters with examples.
+\item How do you create and run a shell script?
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item Mutual exclusion: only one process at a time in the critical section. Progress: if no process is in the critical section and one wants in, it is allowed in. Bounded waiting: a waiting process is granted entry within a finite number of steps.
+\item Peterson's solution uses a \texttt{flag[i]} for each process and a shared \texttt{turn}. Each process sets its flag then waits while the other also wants in and it is not that process's turn. The \texttt{turn} variable breaks the simultaneous-request tie, and clearing the flag on exit lets the waiter proceed.
+\item A mutex has ownership: only the process that locked it may unlock it. A binary semaphore has no ownership: any process may signal it. A mutex is preferred for mutual exclusion because it avoids priority inversion between lock and unlock.
+\item \texttt{mutex}=1 guards the buffer, \texttt{full}=0 counts filled slots, \texttt{empty}=N counts free slots. The producer waits on \texttt{empty} before taking \texttt{mutex}; the consumer waits on \texttt{full} before taking \texttt{mutex}. Reversing the pairs lets both hold the mutex while waiting for the other, causing deadlock.
+\item $N$ philosophers share $N$ forks, and each needs two adjacent forks to eat. If all grab one fork simultaneously, they deadlock. The resource-hierarchy solution numbers the forks and requires each philosopher to take the lower-numbered fork first, which breaks the circular wait.
+\item Mutual exclusion, hold and wait, no preemption, and circular wait. All four must hold for a deadlock.
+\item A claim (assignment) edge goes from a resource instance to the process holding it. The prerequisite is that the process must actually hold that instance; the edge is added on allocation and removed on release.
+\item Deadlock: affected processes make no progress at all. Starvation: the system runs but one process is indefinitely denied a resource. Livelock: processes keep changing state but still make no progress.
+\item Prevention (statically break a condition), avoidance (Banker's algorithm), detection and recovery (kill or preempt), or ignore (ostrich approach).
+\item A safe state is one from which every process can eventually complete. The algorithm computes Need, sets Work equal to Available, and repeatedly finds a process whose Need is covered by Work, adds its Allocation to Work, and marks it finished. If all processes finish the state is safe and their finishing order is a safe sequence.
+\item Prevention statically refuses to let a necessary condition arise. Avoidance uses the Banker's algorithm to check at run time whether granting a request keeps the state safe.
+\item A shell variable is a name mapped to a value, set with \texttt{name=value} and read with \texttt{\$name}. Redirection sends stdin or stdout to a file (\texttt{>}, \texttt{>>}, \texttt{<}) or stream. A filter reads stdin and writes stdout, so filters chain with pipes: \texttt{ls | grep txt | wc -l}.
+\item Create the file, put \texttt{\#!/bin/bash} on the first line, save it, \texttt{chmod +x myscript.sh}, then run \texttt{./myscript.sh}.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{CRITICAL SECTION}\\
+Mutual exclusion\\
+Progress\\
+Bounded waiting\\[4pt]
+\textbf{PETERSON}\\
+\texttt{flag[i]=true}\\
+wait while \texttt{flag[j] \&\& turn==j}\\
+\texttt{flag[i]=false} on exit\\[4pt]
+\textbf{SEMAPHORES}\\
+\texttt{wait(S)}: if S>0 decrement\\
+else block\\
+\texttt{signal(S)}: increment, wake one\\[4pt]
+\textbf{PRODUCER-CONSUMER}\\
+\texttt{mutex}=1, \texttt{full}=0, \texttt{empty}=N\\
+Producer: P(empty) then P(mutex)\\
+Consumer: P(full) then P(mutex)\\[4pt]
+\textbf{DEADLOCK CONDITIONS}\\
+Mutual exclusion\\
+Hold and wait\\
+No preemption\\
+Circular wait\\[4pt]
+\textbf{BANKER}
+Need = Max $-$ Allocation\\
+Work $=$ Available\\
+Safe if all processes can finish\\[4pt]
+\textbf{RAG}
+Request edge: $P \to R$\\
+Claim edge: $R \to P$\\
+Cycle $\Rightarrow$ deadlock possible\\[4pt]
+\textbf{SHELL}
+\texttt{name=value} not \texttt{name = value}\\
+\texttt{>} overwrite, \texttt{>>} append\\
+\texttt{|} pipes filters
+\end{multicols}
+
+\vfill
+\begin{center}\textit{Show the Work vector table for every Banker's question, and the Wait/Signal order for every semaphore question. Those are the marked steps.}\end{center}
+
+\end{document}

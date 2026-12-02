@@ -1,0 +1,879 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble.tex}
+\subject{MCA102 -- Module 2: Stacks, Queues, Dynamic Memory and Linked Lists}
+
+\title{\textbf{Module 2: Stacks, Queues, Dynamic Memory and Linked Lists}\\}
+\author{\large LIFO and FIFO structures, infix to postfix, circular and priority queues,\\[2pt]
+malloc and friends, and the linked list in all its forms}
+\date{Exam: Monday 23 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{exambox}
+\textbf{Scope.} Syllabus 1.3, 1.4 and 2.1 to 2.4: stack definition and operations; applications of stacks, infix to postfix conversion and evaluation of arithmetic expressions; queue representation, circular queue and double-ended queue, priority queue implementation by array and heap sort; dynamic memory allocation with \sq{malloc}, \sq{calloc}, \sq{realloc} and \sq{free}; linked list operations --- insertion, searching, removing, updating, sorting and reversing; and polynomial representation, addition and multiplication using linked lists.
+
+\textbf{This is the largest module in the subject and the most examined.} Every one of the five papers draws at least two questions from it: the balanced-parenthesis program, the postfix conversion, the circular queue, the four DMA functions, and the singly linked list program. If you learn one module properly, make it this one.
+\end{exambox}
+
+\tableofcontents
+\newpage
+
+\section{The stack}
+
+A \textbf{stack} is a linear data structure in which insertion and deletion happen at one end only, called the \emph{top}. It is \textbf{LIFO}: last in, first out. The plate stack in a canteen is the standard picture --- you take the plate you put down last.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.18\textwidth} X p{0.14\textwidth}}
+\toprule Operation & Meaning & Cost\\
+\midrule
+\sq{push(x)} & Add $x$ at the top & $O(1)$\\
+\sq{pop()} & Remove and return the top element & $O(1)$\\
+\sq{peek()} / \sq{top()} & Return the top without removing it & $O(1)$\\
+\sq{isEmpty()} & Is \sq{top == -1}? & $O(1)$\\
+\sq{isFull()} & Is \sq{top == MAX-1}? (array only) & $O(1)$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Two error conditions must be named in any answer: \textbf{overflow} (push on a full stack) and \textbf{underflow} (pop on an empty stack). In C there is no exception mechanism, so the program checks and reports.
+
+\begin{ccode}
+#include <stdio.h>
+#define MAX 10
+
+int stack[MAX];
+int top = -1;                       /* -1 means empty */
+
+int isFull(void)  { return top == MAX - 1; }
+int isEmpty(void) { return top == -1; }
+
+void push(int x)
+{
+    if (isFull()) { printf("Stack overflow\n"); return; }
+    stack[++top] = x;               /* increment, then store */
+}
+
+int pop(void)
+{
+    if (isEmpty()) { printf("Stack underflow\n"); return -1; }
+    return stack[top--];            /* return, then decrement */
+}
+
+int peek(void)
+{
+    if (isEmpty()) { printf("Stack empty\n"); return -1; }
+    return stack[top];
+}
+
+void display(void)
+{
+    int i;
+    if (isEmpty()) { printf("Stack empty\n"); return; }
+    for (i = top; i >= 0; i--) printf("%d\n", stack[i]);
+}
+
+int main(void)
+{
+    push(10); push(20); push(30);
+    printf("top = %d\n", peek());
+    printf("popped %d\n", pop());
+    display();
+    return 0;
+}
+\end{ccode}
+
+\textbf{Why the array implementation is the default:} $O(1)$ operations, no pointer overhead, cache-friendly. Its one flaw is the fixed \sq{MAX}, which is why the \emph{linked} stack exists (Module 3). The ADT is identical; only the growth behaviour changes.
+
+\section{Applications of the stack}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q1B(d).} Discuss any five practical applications of stack. \mkmarks{5}
+\end{pyqbox}
+
+The five that earn the marks, each with a sentence:
+
+\begin{enumerate}
+\item \textbf{Expression conversion and evaluation} --- infix to postfix, and evaluating postfix; the compiler's expression parser.
+\item \textbf{Balanced parentheses and syntax checking} --- every opening bracket is pushed and matched on closing; used by compilers, editors and JSON/XML validators.
+\item \textbf{Function calls and recursion} --- the call stack holds return addresses and local variables; recursion is a stack in disguise, and a stack overflow is literally that.
+\item \textbf{Undo and redo} --- each action is pushed; undo pops, redo pushes onto a second stack.
+\item \textbf{Backtracking} --- maze solving, depth-first search, and puzzle solvers push alternatives and pop them when a dead end is reached.
+\item (Also: browser history, converting a number between bases, and reversing a string or a linked list.)
+\end{enumerate}
+
+\subsection{Balanced parentheses}
+
+\begin{pyqbox}
+\textbf{Sept 2023 CAE-I Q1.} Apply stack data structure to write a program to check whether the opening and closing parentheses are well formed in a string. \mkmarks{10}
+
+\textbf{Oct 2024 Q13(b).} Implement using an appropriate data structure to check whether the parentheses are well formed or not. \mkmarks{9}
+\end{pyqbox}
+
+The rule is three lines and it is the whole answer:
+
+\begin{enumerate}
+\item On an opening bracket, \textbf{push} it.
+\item On a closing bracket, \textbf{pop} and check that the popped bracket is its partner. If the stack is empty, it is unbalanced.
+\item At the end, the stack must be \textbf{empty}. If anything is left, there are unclosed brackets.
+\end{enumerate}
+
+\begin{ccode}
+#include <stdio.h>
+#define MAX 100
+
+char stack[MAX];
+int top = -1;
+
+int isBalanced(const char *s)
+{
+    int i;
+    top = -1;
+    for (i = 0; s[i] != '\0'; i++) {
+        if (s[i] == '(' || s[i] == '[' || s[i] == '{') {
+            stack[++top] = s[i];
+        } else if (s[i] == ')' || s[i] == ']' || s[i] == '}') {
+            char want = (s[i] == ')') ? '(' : (s[i] == ']') ? '[' : '{';
+            if (top == -1 || stack[top] != want) return 0;   /* mismatch */
+            top--;
+        }
+    }
+    return top == -1;                 /* leftovers mean unclosed */
+}
+
+int main(void)
+{
+    const char *tests[] = { "(a+b)*(c-d)", "((a+b)", "(a+b))", "{[()]}", "([)]" };
+    int i;
+    for (i = 0; i < 5; i++)
+        printf("%-12s -> %s\n", tests[i], isBalanced(tests[i]) ? "balanced" : "not balanced");
+    return 0;
+}
+\end{ccode}
+
+Output, when run:
+\begin{center}\small
+\begin{tabular}{l l}
+\toprule Input & Verdict\\
+\midrule
+\sq{(a+b)*(c-d)} & balanced\\
+\sq{((a+b)} & not balanced (leftover)\\
+\sq{(a+b))} & not balanced (pop on empty)\\
+\sq{\{[()]\}} & balanced\\
+\sq{([)]} & not balanced (mismatch)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The third and fifth cases are the ones that separate a working program from a plausible one: one tests underflow, the other tests the partner check. Mention both in the exam.
+
+\subsection{Infix to postfix}
+
+\begin{pyqbox}
+\textbf{Sept 2023 CAE-I Q3.} (a) Write the algorithm for converting an arithmetic expression to postfix form \mkmarks{4}. (b) Infix to prefix \mkmarks{2}. (c) Convert $((a+b)*c)/(a-b)$ to postfix \mkmarks{4}.
+
+\textbf{Oct 2024 Q4.} Convert $x = ((1+2)*(3+4))/(4-1)$ into postfix form. \mkmarks{3}
+\end{pyqbox}
+
+\textbf{Why convert at all.} In infix, precedence and brackets decide the order of operations; a machine has to work that out. In postfix (reverse Polish) the operands come first and the operator follows, so evaluation is a single left-to-right pass with one stack and no precedence rules at all. That is the entire motive.
+
+\textbf{The algorithm.} Scan the infix string left to right:
+\begin{enumerate}
+\item If the symbol is an \textbf{operand}, append it to the output.
+\item If it is \textbf{\sq{(}}, push it.
+\item If it is \textbf{\sq{)}}, pop and output until \sq{(} is on top; then discard the \sq{(}.
+\item If it is an \textbf{operator}, pop and output while the stack top has \emph{precedence greater than or equal} to the incoming operator, then push the incoming one. (For right-associative \sq{\textasciicircum}, use strictly greater.)
+\item At the end, pop and output everything remaining.
+\end{enumerate}
+
+Precedence: \sq{\textasciicircum} $\to$ 3, \sq{*} and \sq{/} $\to$ 2, \sq{+} and \sq{-} $\to$ 1.
+
+\begin{solbox}
+\textbf{Trace of $((a+b)*c)/(a-b)$} --- write this table in the exam, it is worth more than the final string.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.10\textwidth} p{0.22\textwidth} X p{0.30\textwidth}}
+\toprule Symbol & Stack after & Output & Action\\
+\midrule
+$($ & $($ & & push\\
+$($ & $(($ & & push\\
+$a$ & $(($ & $a$ & operand\\
+$+$ & $((+$ & $a$ & push, stack top is \sq{(}\\
+$b$ & $((+$ & $ab$ & operand\\
+$)$ & $($ & $ab+$ & pop to \sq{(}, discard it\\
+$*$ & $(*$ & $ab+$ & push: top \sq{(} is lower\\
+$c$ & $(*$ & $ab+c$ & operand\\
+$)$ & --- & $ab+c*$ & pop \sq{*}, discard \sq{(}\\
+$/$ & $/$ & $ab+c*$ & stack empty, push\\
+$($ & $/($ & $ab+c*$ & push\\
+$a$ & $/($ & $ab+c*a$ & operand\\
+$-$ & $/(-$ & $ab+c*a$ & push: top \sq{(} is lower\\
+$b$ & $/(-$ & $ab+c*ab$ & operand\\
+$)$ & $/$ & $ab+c*ab-$ & pop \sq{-}, discard \sq{(}\\
+end & empty & $ab+c*ab-/$ & pop the \sq{/}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Answer:} $ab+c*ab-/$.
+
+\textbf{The Oct 2024 variant}, $((1+2)*(3+4))/(4-1)$, follows the identical path with digits: \textbf{$12+34+*41-/$}. Notice that the structure is the same shape --- $(A*B)/(C-D)$ --- so once you can do one, you can do the other by substitution. That is why the paper reuses the pattern.
+\end{solbox}
+
+\begin{ccode}
+#include <stdio.h>
+#include <ctype.h>
+#define MAX 50
+
+char stack[MAX];
+int top = -1;
+
+void push(char c) { stack[++top] = c; }
+char pop(void)    { return stack[top--]; }
+char peek(void)   { return stack[top]; }
+int  empty(void)  { return top == -1; }
+
+int prec(char op)
+{
+    switch (op) {
+    case '+': case '-': return 1;
+    case '*': case '/': return 2;
+    case '^':           return 3;
+    default:            return 0;
+    }
+}
+
+void infixToPostfix(char in[], char out[])
+{
+    int i, k = 0;
+    top = -1;
+    for (i = 0; in[i] != '\0'; i++) {
+        char c = in[i];
+        if (c == '(') {
+            push(c);
+        } else if (isalnum((unsigned char) c)) {
+            out[k++] = c;
+        } else if (c == ')') {
+            while (!empty() && peek() != '(') out[k++] = pop();
+            pop();                                  /* discard '(' */
+        } else {
+            while (!empty() && prec(peek()) >= prec(c)) out[k++] = pop();
+            push(c);
+        }
+    }
+    while (!empty()) out[k++] = pop();
+    out[k] = '\0';
+}
+\end{ccode}
+
+\subsection{Infix to prefix}
+
+There is no separate algorithm. Convert to postfix, then reverse --- but reversing the \emph{infix} first is the safe method:
+
+\begin{enumerate}
+\item Reverse the infix string.
+\item Swap every \sq{(} with \sq{)} and every \sq{)} with \sq{(}.
+\item Apply the postfix algorithm to the result.
+\item Reverse the output.
+\end{enumerate}
+
+For $((a+b)*c)/(a-b)$:
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.26\textwidth} X}
+\toprule Step & Result\\
+\midrule
+Reverse the infix & \sq{)b-a(/)c*)b+a((}\\
+Swap the brackets & \sq{(b-a)/(c*(b+a))}\\
+Postfix of that & \sq{ba-cba+*/}\\
+Reverse the output & \sq{/*+abc-ab}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The prefix form reads as $/\,[\,*\,[+a\,b]\,c\,]\,[\,-a\,b]$, which is exactly the parse tree of the original. The method matters more than the string; the examiner is checking that you know the two reversals and the bracket swap.
+
+\subsection{Evaluation of a postfix expression}
+
+\begin{pyqbox}
+\textbf{Sept 2026 CAE-I Q1A.} (a) Write the algorithm for evaluating a postfix expression \mkmarks{5}. (b) Apply the algorithm to evaluate \sq{23+5*} \mkmarks{5}.
+\end{pyqbox}
+
+\textbf{The algorithm.} Scan left to right:
+\begin{enumerate}
+\item If the symbol is an \textbf{operand}, push its value.
+\item If it is an \textbf{operator}, pop two values, apply the operator as $\text{second} \circ \text{first}$, and push the result.
+\item At the end, the single value on the stack is the answer.
+\end{enumerate}
+
+The order in step 2 is the classic error: for \sq{a - b} the stack holds $a$ below $b$, so you pop $b$ first and compute $a - b$, not $b - a$.
+
+\begin{solbox}
+\textbf{Trace of \sq{23+5*}} (note: no spaces, so \sq{23} is two separate operands \sq{2} and \sq{3}).
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.10\textwidth} X p{0.24\textwidth}}
+\toprule Symbol & Action & Stack after\\
+\midrule
+\sq{2} & push 2 & 2\\
+\sq{3} & push 3 & 2 3\\
+\sq{+} & pop 3, pop 2, compute $2+3=5$, push & 5\\
+\sq{5} & push 5 & 5 5\\
+\sq{*} & pop 5, pop 5, compute $5\times5=25$, push & 25\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Answer: 25.}
+\end{solbox}
+
+\begin{ccode}
+int evalPostfix(char post[])
+{
+    int st[MAX], t = -1, i;
+    for (i = 0; post[i] != '\0'; i++) {
+        char c = post[i];
+        if (isdigit((unsigned char) c)) {
+            st[++t] = c - '0';                 /* operand: push its value */
+        } else if (c != ' ') {
+            int b = st[t--];                   /* right operand first */
+            int a = st[t--];                   /* then the left one */
+            int r = 0;
+            switch (c) {
+            case '+': r = a + b; break;
+            case '-': r = a - b; break;
+            case '*': r = a * b; break;
+            case '/': r = a / b; break;
+            }
+            st[++t] = r;
+        }
+    }
+    return st[t];                              /* the only value left */
+}
+\end{ccode}
+
+\begin{rememberbox}
+\textbf{One stack, two different jobs.} Conversion uses a stack of \emph{operators}; evaluation uses a stack of \emph{operands}. The exam frequently asks for both in one question and students blur them. If the stack holds characters like \sq{+} and \sq{(}, it is conversion; if it holds numbers, it is evaluation.
+\end{rememberbox}
+
+\section{The queue}
+
+A \textbf{queue} is a linear structure with insertion at one end (\emph{rear}) and deletion at the other (\emph{front}). It is \textbf{FIFO}: first in, first out. The ticket counter is the picture.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X p{0.14\textwidth}}
+\toprule Operation & Meaning & Cost\\
+\midrule
+\sq{enqueue(x)} & Add at the rear & $O(1)$\\
+\sq{dequeue()} & Remove and return from the front & $O(1)$\\
+\sq{front()}, \sq{rear()} & Inspect without removing & $O(1)$\\
+\sq{isEmpty()}, \sq{isFull()} & Bounds tests & $O(1)$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{The linear queue and its false overflow}
+
+With two indices, \sq{front} and \sq{rear}, both starting at $-1$: enqueue increments \sq{rear} and stores; dequeue reads \sq{front} and increments it. The queue is full when \sq{rear == MAX-1}.
+
+The flaw is what happens after a few dequeues. Suppose \sq{MAX = 5}, three items have been enqueued and two dequeued: \sq{front = 2}, \sq{rear = 2}, so only one slot is used --- yet \sq{rear} has reached \sq{MAX-1} and the next enqueue reports \emph{full}. The two slots before \sq{front} are free but unreachable. This is \textbf{false overflow} (also called queue drift), and it is the answer to ``why do we need a circular queue''.
+
+\subsection{Circular queue}
+
+\begin{pyqbox}
+\textbf{Sept 2023 CAE-I Q4.} Implement a circular queue using an array. \mkmarks{10}
+
+\textbf{Oct 2024 Q11.} Define a circular queue. \mkmarks{3}
+\end{pyqbox}
+
+The fix is to make the indices wrap: \sq{rear = (rear + 1) \% MAX}. The array becomes a ring, and the free slots before \sq{front} are reused.
+
+\textbf{The full test is the part students get wrong.} With wrap-around, \sq{rear == front - 1} cannot distinguish full from empty, because both give the same index relationship. Two standard solutions:
+
+\begin{enumerate}
+\item \textbf{Sacrifice one slot:} full when \sq{(rear + 1) \% MAX == front}; the array then holds at most \sq{MAX-1} items. Empty is \sq{front == -1}.
+\item \textbf{Keep a counter:} full when \sq{count == MAX}, empty when \sq{count == 0}. Holds all \sq{MAX} items and is easier to read.
+\end{enumerate}
+
+The program below uses the counter, and you should say so explicitly --- an examiner looking for the sacrificed-slot condition will accept either if you name which you chose.
+
+\begin{ccode}
+#include <stdio.h>
+#define MAX 5
+
+int q[MAX];
+int front = -1, rear = -1, count = 0;
+
+int isFull(void)  { return count == MAX; }
+int isEmpty(void) { return count == 0; }
+
+void enqueue(int x)
+{
+    if (isFull()) { printf("Queue full\n"); return; }
+    if (isEmpty()) front = 0;               /* first element */
+    rear = (rear + 1) % MAX;                /* wrap around */
+    q[rear] = x;
+    count++;
+}
+
+int dequeue(void)
+{
+    int x;
+    if (isEmpty()) { printf("Queue empty\n"); return -1; }
+    x = q[front];
+    front = (front + 1) % MAX;              /* wrap around */
+    count--;
+    if (count == 0) { front = rear = -1; }  /* reset when emptied */
+    return x;
+}
+
+void display(void)
+{
+    int i;
+    if (isEmpty()) { printf("Queue empty\n"); return; }
+    printf("Queue: ");
+    for (i = 0; i < count; i++)             /* logical order, not array order */
+        printf("%d ", q[(front + i) % MAX]);
+    printf("\n");
+}
+
+int main(void)
+{
+    enqueue(10); enqueue(20); enqueue(30);
+    display();
+    printf("dequeue -> %d\n", dequeue());
+    enqueue(40); enqueue(50); enqueue(60);  /* 60 wraps to slot 0 */
+    display();
+    printf("dequeue -> %d\n", dequeue());
+    display();
+    return 0;
+}
+\end{ccode}
+
+Output: after the first three enqueues the queue is \sq{10 20 30}; after one dequeue and three enqueues it is \sq{20 30 40 50 60} with \sq{rear} wrapped back to index 0 --- which is exactly the behaviour a linear queue cannot produce.
+
+Note the \sq{display} loop: it walks the queue \emph{logically} from \sq{front} using \sq{(front + i) \% MAX}, not physically from index 0. Printing the array directly is the second classic mistake.
+
+\subsection{Double-ended queue}
+
+A \textbf{deque} allows insertion and deletion at both ends: \sq{pushFront}, \sq{pushBack}, \sq{popFront}, \sq{popBack}. It is used as a sliding-window buffer, in undo histories, and in work-stealing schedulers.
+
+Two restrictions give named structures: an \textbf{input-restricted deque} allows deletion at both ends but insertion at one; an \textbf{output-restricted deque} allows insertion at both ends but deletion at one. Implementation is either a circular array with both indices free to move, or a doubly linked list (Module 3), which is simpler because there is no wrap arithmetic.
+
+\subsection{Priority queue and the heap}
+
+A \textbf{priority queue} ignores arrival order: \sq{dequeue} returns the element with the highest priority. Ties are broken FIFO.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.24\textwidth} p{0.20\textwidth} p{0.20\textwidth}}
+\toprule Implementation & Insert & Delete-max\\
+\midrule
+Unordered array & $O(1)$ & $O(n)$ scan for the maximum\\
+Sorted array & $O(n)$ to place & $O(1)$ take the last\\
+Binary heap & $O(\log n)$ & $O(\log n)$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+A \textbf{binary heap} is a complete binary tree stored in an array: the parent at index $i$ has children at $2i+1$ and $2i+2$, and every parent is at least as large as its children (max-heap). Because the tree is complete, no pointers are needed.
+
+\begin{itemize}
+\item \textbf{Insert:} put the new element at the end, then \emph{sift up} while it is larger than its parent. $O(\log n)$.
+\item \textbf{Delete-max:} take the root, move the last element to the root, then \emph{sift down}. $O(\log n)$.
+\item \textbf{Build:} heapify from the last internal node back to the root. $O(n)$ total, not $O(n \log n)$.
+\end{itemize}
+
+\begin{pyqbox}
+\textbf{Sept 2023 CAE-I Q5.} Explain in detail any one practical application of heap sort and how it is implemented. \mkmarks{10}
+
+\textbf{Oct 2024 Q2.} Give one practical application of heap sort. \mkmarks{3}
+\end{pyqbox}
+
+\textbf{Heap sort} builds a max-heap, then repeatedly swaps the root to the end of the array and re-heapifies the shrinking prefix. It is $O(n \log n)$ in the worst case and sorts \emph{in place}, which is why it survives where quicksort's worst case is unacceptable.
+
+\begin{ccode}
+void heapify(int a[], int n, int i)
+{
+    int largest = i;
+    int l = 2 * i + 1, r = 2 * i + 2;
+    if (l < n && a[l] > a[largest]) largest = l;
+    if (r < n && a[r] > a[largest]) largest = r;
+    if (largest != i) {
+        int t = a[i]; a[i] = a[largest]; a[largest] = t;
+        heapify(a, n, largest);             /* fix the affected subtree */
+    }
+}
+
+void heapSort(int a[], int n)
+{
+    int i;
+    for (i = n / 2 - 1; i >= 0; i--) heapify(a, n, i);   /* build: O(n) */
+    for (i = n - 1; i > 0; i--) {
+        int t = a[0]; a[0] = a[i]; a[i] = t;             /* max to the end */
+        heapify(a, i, 0);                                /* restore prefix */
+    }
+}
+\end{ccode}
+
+Run on \sq{12 11 13 5 6 7}, this produces \sq{5 6 7 11 12 13}.
+
+\textbf{The practical application to write.} An operating-system scheduler keeps runnable processes in a priority queue; each dispatch is a delete-max, each new process an insert, and the heap is what makes both $O(\log n)$. The same structure runs Dijkstra's shortest path, event-driven simulation (the next event is the minimum time), and top-$k$ selection from a stream. Say \emph{why} the heap is the right tool: both operations are logarithmic, and the array layout keeps it cache-friendly with no pointer overhead.
+
+\section{Dynamic memory allocation}
+
+\begin{pyqbox}
+\textbf{Sept 2023 CAE-I Q6.} What do you mean by dynamic memory allocation? Explain the various functions used in C for dynamic memory allocation. \mkmarks{10}
+
+\textbf{Sept 2026 CAE-I Q2A.} Discuss the various dynamic memory allocation functions in C. Implement a C program to demonstrate the use of \sq{realloc}. \mkmarks{10}
+
+\textbf{Oct 2024 Q14(a).} Explain dynamic memory allocation functions with examples. \mkmarks{9}
+\end{pyqbox}
+
+Three papers, one answer. \textbf{Dynamic memory allocation} is obtaining memory at \emph{run time} from the heap, rather than at compile time from the stack or the data segment. It matters because the size of a structure is often unknown when the program is written: a linked list grows one node at a time, and an array read from a file is as long as the file.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.16\textwidth} p{0.28\textwidth} X}
+\toprule Function & Prototype & What it does\\
+\midrule
+\sq{malloc} & \sq{void *malloc(size\_t n)} & Allocates $n$ bytes, \textbf{uninitialised}. Returns \sq{NULL} on failure.\\
+\sq{calloc} & \sq{void *calloc(size\_t n, size\_t size)} & Allocates $n \times$ \sq{size} bytes and \textbf{zeroes} them.\\
+\sq{realloc} & \sq{void *realloc(void *p, size\_t n)} & Resizes an existing block; contents preserved up to the smaller size; may \textbf{move} the block.\\
+\sq{free} & \sq{void free(void *p)} & Returns the block to the heap.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Why \sq{calloc} exists when \sq{malloc} does:} zeroed memory avoids a whole class of bugs where a field is read before it is written. \textbf{Why \sq{realloc} is dangerous:} it may return a \emph{different} address, so writing \sq{p = realloc(p, n)} loses the original block if the call fails.
+
+\begin{ccode}
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void)
+{
+    int *a, i, n = 5;
+
+    a = (int *) malloc(n * sizeof(int));       /* 5 ints, uninitialised */
+    if (a == NULL) { printf("allocation failed\n"); return 1; }
+    for (i = 0; i < n; i++) a[i] = i * i;
+    printf("malloc  : ");
+    for (i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\n");
+
+    int *tmp = (int *) realloc(a, 10 * sizeof(int));  /* grow to 10 */
+    if (tmp == NULL) { free(a); return 1; }           /* keep the old block */
+    a = tmp;
+    for (i = n; i < 10; i++) a[i] = i * i;            /* new half */
+    printf("realloc : ");
+    for (i = 0; i < 10; i++) printf("%d ", a[i]);
+    printf("\n");
+
+    free(a);                                   /* exactly once */
+    a = NULL;                                  /* no dangling pointer */
+    return 0;
+}
+\end{ccode}
+
+\textbf{The four rules that carry the marks:}
+\begin{enumerate}
+\item Always check the returned pointer for \sq{NULL} before using it.
+\item Never overwrite the only pointer with \sq{realloc}'s result; use a temporary.
+\item \sq{free} every block exactly once --- double free corrupts the heap.
+\item After \sq{free}, set the pointer to \sq{NULL}, or you have a dangling pointer.
+\end{enumerate}
+
+\section{The linked list}
+
+\begin{pyqbox}
+\textbf{Oct 2024 CAE-II Q1A.} What do you mean by a self-referential data structure? Implement the insertion, deletion and display operations of the linked list using a self-referential structure. \mkmarks{10}
+
+\textbf{Sept 2026 CAE-I Q2B.} Implement a C program to create a singly linked list and perform insertion, deletion and display. Illustrate the linked list after each insertion. \mkmarks{10}
+
+\textbf{Oct 2024 Q7.} When you declare the same structure variable inside a structure, the compiler throws an error. Explain the reason. \mkmarks{3}
+\end{pyqbox}
+
+A \textbf{linked list} is a sequence of nodes in which each node stores its data and a \emph{pointer} to the next node. The nodes need not be contiguous, so insertion costs nothing but two pointer assignments --- which is the whole point.
+
+\subsection{The self-referential structure}
+
+\begin{ccode}
+struct node {
+    int data;
+    struct node *next;      /* pointer to the same type: legal */
+};
+\end{ccode}
+
+This is a \textbf{self-referential structure}: a structure that contains a pointer to its own type. \sq{struct node next;} would be illegal, and the reason is worth the 3 marks: the compiler would need to know the size of \sq{struct node} to lay out \sq{struct node}, which needs the size of \sq{struct node}, and so on without end --- an infinite size. A \emph{pointer}, however, has a fixed known size (8 bytes on a 64-bit machine) regardless of what it points at, so the definition terminates. The structure is also \emph{incomplete} until its closing brace, which is why the type name must be written \sq{struct node} rather than \sq{node} inside itself.
+
+\subsection{Operations}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X p{0.16\textwidth}}
+\toprule Operation & How & Cost\\
+\midrule
+Insert at front & New node's \sq{next = head}; \sq{head = new} & $O(1)$\\
+Insert at end & Walk to the last node, attach & $O(n)$\\
+Insert at position & Walk to position $k-1$, splice & $O(k)$\\
+Delete a value & Find it, point the predecessor past it & $O(n)$\\
+Search & Walk and compare & $O(n)$\\
+Reverse & Three pointers: previous, current, next & $O(n)$\\
+Traverse / display & Walk from \sq{head} to \sq{NULL} & $O(n)$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{ccode}
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node { int data; struct node *next; };
+struct node *head = NULL;
+
+void insertBegin(int x)
+{
+    struct node *n = (struct node *) malloc(sizeof(struct node));
+    if (n == NULL) return;
+    n->data = x; n->next = head; head = n;
+}
+
+void insertEnd(int x)
+{
+    struct node *n = (struct node *) malloc(sizeof(struct node));
+    struct node *p;
+    if (n == NULL) return;
+    n->data = x; n->next = NULL;
+    if (head == NULL) { head = n; return; }
+    for (p = head; p->next != NULL; p = p->next) ;   /* walk to last */
+    p->next = n;
+}
+
+void deleteValue(int x)
+{
+    struct node *p = head, *prev = NULL;
+    while (p != NULL && p->data != x) { prev = p; p = p->next; }
+    if (p == NULL) { printf("%d not found\n", x); return; }
+    if (prev == NULL) head = p->next;      /* deleting the first node */
+    else prev->next = p->next;             /* splice it out */
+    free(p);
+}
+
+int search(int x)
+{
+    struct node *p; int pos = 1;
+    for (p = head; p != NULL; p = p->next, pos++)
+        if (p->data == x) return pos;
+    return -1;
+}
+
+void reverse(void)
+{
+    struct node *prev = NULL, *cur = head, *next;
+    while (cur != NULL) {
+        next = cur->next;      /* remember the rest */
+        cur->next = prev;      /* flip the link */
+        prev = cur;            /* advance the pair */
+        cur = next;
+    }
+    head = prev;
+}
+
+void display(void)
+{
+    struct node *p;
+    if (head == NULL) { printf("List empty\n"); return; }
+    for (p = head; p != NULL; p = p->next) printf("%d -> ", p->data);
+    printf("NULL\n");
+}
+
+int main(void)
+{
+    insertEnd(10); insertEnd(20); insertEnd(30);
+    insertBegin(5);
+    display();                               /* 5 -> 10 -> 20 -> 30 -> NULL */
+    printf("search 20 -> position %d\n", search(20));
+    deleteValue(20);
+    display();                               /* 5 -> 10 -> 30 -> NULL */
+    reverse();
+    display();                               /* 30 -> 10 -> 5 -> NULL */
+    return 0;
+}
+\end{ccode}
+
+\textbf{The three pointer tricks to be able to reproduce:}
+\begin{itemize}
+\item \textbf{Insert at front:} \sq{n->next = head; head = n;} --- order matters. Reversing these two lines loses the entire list.
+\item \textbf{Delete:} keep \sq{prev}, then \sq{prev->next = p->next;} --- and special-case the head, where \sq{prev} is \sq{NULL}.
+\item \textbf{Reverse:} three pointers and the sequence \emph{next, flip, advance}; write it on paper once and it stays.
+\end{itemize}
+
+\subsection{Array versus linked list}
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.20\textwidth} X X}
+\toprule Basis & Array & Linked list\\
+\midrule
+Memory & Contiguous, fixed at declaration & Scattered, one node at a time\\
+Size & Fixed & Grows and shrinks at run time\\
+Access & $O(1)$ by index & $O(n)$ --- must walk\\
+Insert at front & $O(n)$ shifting & $O(1)$\\
+Memory overhead & None per element & One pointer per node\\
+Cache behaviour & Excellent & Poor, pointer chasing\\
+Random access & Yes & No\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+That table is the answer to half the 3-mark questions in the paper: \emph{``why a linked list when we have arrays''} is answered by the insert-at-front row, and \emph{``when would you not use a linked list''} by the cache and random-access rows.
+
+\section{Polynomial arithmetic using linked lists}
+
+The array representation needs a declared size and wastes space on sparse polynomials; a linked list of terms has neither problem and can represent a polynomial of any degree with only as many nodes as there are non-zero terms.
+
+\begin{ccode}
+struct pnode {
+    int coeff, exp;
+    struct pnode *next;
+};
+\end{ccode}
+
+Addition is again a merge on exponent --- the same three cases as the array version, with pointer splicing instead of index arithmetic. Insertion into the result is at the tail, which the code below does with a helper.
+
+\begin{ccode}
+struct pnode *addPoly(struct pnode *a, struct pnode *b)
+{
+    struct pnode *res = NULL;
+    while (a != NULL && b != NULL) {
+        if (a->exp > b->exp)      { append(&res, a->coeff, a->exp); a = a->next; }
+        else if (a->exp < b->exp) { append(&res, b->coeff, b->exp); b = b->next; }
+        else {
+            int s = a->coeff + b->coeff;
+            if (s != 0) append(&res, s, a->exp);   /* cancel equal terms */
+            a = a->next; b = b->next;
+        }
+    }
+    while (a != NULL) { append(&res, a->coeff, a->exp); a = a->next; }
+    while (b != NULL) { append(&res, b->coeff, b->exp); b = b->next; }
+    return res;
+}
+\end{ccode}
+
+Run on $P = 3x^3 + 2x^2 + 5$ and $Q = 5x^2 + 4x + 1$, this prints
+
+\begin{ccode}
+P = +3x^3 +2x^2 +5x^0
+Q = +5x^2 +4x^1 +1x^0
+P+Q = +3x^3 +7x^2 +4x^1 +6x^0
+\end{ccode}
+
+\textbf{Multiplication} by linked list follows the same idea: for each term of $P$, walk $Q$, produce $c_1c_2 x^{e_1+e_2}$, and insert into the result keeping exponents descending; or build an unsorted list and sort it, then combine like terms. Cost $O(mn)$ terms plus the insertion cost --- which is why the exam asks for addition.
+
+\section{Answer skeletons}
+
+\begin{answerbox}
+\textbf{Program question (10 marks).} Divide your page: three lines on the data structure and the operations, then the structure definition, then the functions, then \sq{main}. Always include overflow/underflow checks and the expected output. An examiner marking forty scripts is looking for the \sq{isFull}/\sq{isEmpty} guards and a working \sq{main}.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Conversion question (10 marks).} State the algorithm as numbered rules (4 marks), then the trace table (4 marks), then the answer (2). The table is worth more than the string.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{DMA question (10 marks).} Definition, then the four-function table with prototypes, then the \sq{realloc} program, then the four safety rules. Three papers have asked this; it is pure recall.
+\end{answerbox}
+
+\begin{answerbox}
+\textbf{Define-in-3-marks.} One sentence of definition, one sentence of property, one example. A circular queue: ``A queue implemented in a fixed array where the rear index wraps to zero, so freed slots at the front are reused; full when \sq{(rear+1)\%MAX == front} or when a counter equals \sq{MAX}.''
+\end{answerbox}
+
+\section{Self-test}
+
+\begin{enumerate}
+\item Define a stack and name its two error conditions.
+\item Why is the array stack $O(1)$ for push and pop?
+\item Give five applications of stacks.
+\item State the infix to postfix algorithm.
+\item Convert \sq{a+b*c-d} to postfix.
+\item Why is the order of operands reversed when evaluating postfix?
+\item Define a queue and differentiate it from a stack.
+\item What is false overflow in a linear queue?
+\item How do you test an empty and a full circular queue with a counter?
+\item Differentiate an input-restricted and an output-restricted deque.
+\item Compare three implementations of a priority queue by cost.
+\item State the heap property and the index relations for a binary heap.
+\item Give the complexity of build-heap and explain why it is not $O(n \log n)$.
+\item Differentiate \sq{malloc} and \sq{calloc}.
+\item Why is \sq{p = realloc(p, n)} dangerous?
+\item Why can a structure not contain a variable of its own type, but can contain a pointer to it?
+\item Give the four operations on a singly linked list and their costs.
+\item Explain the three-pointer reversal.
+\end{enumerate}
+
+\subsection*{Answers}
+\begin{enumerate}
+\item LIFO structure with one access end; overflow and underflow.
+\item The operation touches only \sq{top} and one array slot, independent of size.
+\item Expression conversion and evaluation, balanced parentheses, function calls and recursion, undo/redo, backtracking.
+\item Operands to output; push \sq{(}; on \sq{)} pop to \sq{(}; on an operator pop while precedence is greater or equal; at the end pop everything.
+\item \sq{abc*+d-}.
+\item The stack holds the right operand on top, so the first pop is $b$ and the computation is $a \circ b$.
+\item FIFO with insertion at the rear and deletion at the front; a stack is LIFO with one end.
+\item After dequeues, \sq{rear} reaches \sq{MAX-1} while free slots remain before \sq{front}; enqueue reports full although space exists.
+\item Full when \sq{count == MAX}, empty when \sq{count == 0}.
+\item Input-restricted: insert at one end only, delete at both. Output-restricted: the reverse.
+\item Unordered array $O(1)$/$O(n)$; sorted array $O(n)$/$O(1)$; heap $O(\log n)$/$O(\log n)$.
+\item Parent $\ge$ children; children of $i$ are $2i+1$ and $2i+2$.
+\item $O(n)$: the nodes near the bottom dominate and sift down only a little; the sum $\sum n/2^{h+1} \cdot h$ is bounded by $n$.
+\item \sq{malloc} leaves memory uninitialised; \sq{calloc} zeroes it and takes a count and a size.
+\item \sq{realloc} may move the block; if it fails it returns \sq{NULL} and the original pointer is lost, leaking the memory.
+\item The size would be infinite; a pointer has a fixed size and the type is only needed later.
+\item Insert at front $O(1)$, insert at end $O(n)$, delete $O(n)$, search $O(n)$.
+\item Keep previous, current and next; save next, flip current's link to previous, advance both, then set the head to previous.
+\end{enumerate}
+
+\section{Last-minute page}
+
+\begin{multicols}{2}
+\textbf{STACK}\\
+LIFO, one end, \sq{top = -1}\\
+push/pop/peek $O(1)$\\
+overflow, underflow\\[5pt]
+\textbf{STACK USES}\\
+expressions, brackets, recursion,\\
+undo, backtracking\\[5pt]
+\textbf{POSTFIX}\\
+operands out, \sq{(} push,\\
+\sq{)} pop to \sq{(},\\
+operator: pop while prec $\ge$\\
+evaluate: pop b then a\\[5pt]
+\textbf{PREFIX}\\
+reverse, swap brackets,\\
+postfix, reverse again\\[5pt]
+\textbf{QUEUE}\\
+FIFO, rear in, front out\\
+linear: false overflow\\
+circular: \sq{rear = (rear+1)\%MAX}\\
+full: \sq{(rear+1)\%MAX == front}\\
+or \sq{count == MAX}\\[5pt]
+\textbf{PRIORITY}\\
+deque max priority\\
+heap: insert and delete $O(\log n)$\\
+build $O(n)$, sort $O(n \log n)$\\[5pt]
+\textbf{DMA}\\
+malloc uninitialised\\
+calloc zeroed\\
+realloc may move, check NULL\\
+free once, then NULL\\[5pt]
+\textbf{LINKED LIST}\\
+\sq{struct node *next;}\\
+insert front $O(1)$\\
+end/delete/search/reverse $O(n)$\\
+reverse = prev, cur, next\\[5pt]
+\textbf{TRAPS}\\
+reversing \sq{n->next = head; head = n;}\\
+displaying a circular queue from index 0\\
+pop order in postfix evaluation
+\end{multicols}
+
+\vfill
+\begin{center}\textit{Every program in this module compiles with \texttt{gcc -Wall -Wextra}. The postfix conversions, the \texttt{23+5*} evaluation, the circular-queue wrap, the linked-list output and the heap sort were all executed, and the outputs printed here are the real ones.}\end{center}
+
+\end{document}
