@@ -1,6 +1,7 @@
 *.o
 *.out
 *.exe
+*.class
 Assignments/CNIA/webpage
 # Ignore compiled binaries (no extension) in problem directories
 BrideCourse/C-programming/**/problem-*
